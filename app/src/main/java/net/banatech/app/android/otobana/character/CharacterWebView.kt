@@ -25,6 +25,7 @@ class CharacterWebView(context: Context, modelDirectory: File) : WebView(context
         .build()
 
     private var loadedVersion: Long? = null
+    private var dance = "groove"
 
     init {
         setBackgroundColor(Color.TRANSPARENT)
@@ -49,7 +50,12 @@ class CharacterWebView(context: Context, modelDirectory: File) : WebView(context
         if (loadedVersion == version) return
         loadedVersion = version
         // 同じファイル名でもモデルを差し替えたら読み直すよう、更新日時をクエリに付ける
-        loadUrl("$DANCER_URL?model=/model/${CharacterModelStore.FILE_NAME}&v=$version")
+        loadUrl("$DANCER_URL?model=/model/${CharacterModelStore.FILE_NAME}&dance=$dance&v=$version")
+    }
+
+    fun setDance(name: String) {
+        dance = name
+        evaluateJavascript("window.otobana&&otobana.setDance('$name')", null)
     }
 
     fun setAudio(bass: Float, energy: Float, isPlaying: Boolean) {

@@ -38,4 +38,7 @@
     <string name="character_model_missing">VRMモデルが未設定です</string>
     <string name="import_character_model">VRMを読み込む</string>
     <string name="import_character_model_failed">モデルを読み込めませんでした</string>
+    <string name="dance">踊り</string>
+    <string name="dance_groove">リズム</string>
+    <string name="dance_penlight">ペンライト</string>
 </resources>

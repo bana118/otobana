@@ -106,6 +106,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
+                    settingsStore.settings.map { it.dance }.distinctUntilChanged().collect { characterView.setDance(it.key) }
+                }
+                launch {
                     combine(
                         settingsStore.settings.map { it.showCharacter }.distinctUntilChanged(),
                         characterModelStore.version,

@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.banatech.app.android.otobana.R
 import net.banatech.app.android.otobana.settings.ColorPalette
+import net.banatech.app.android.otobana.settings.DanceStyle
 import net.banatech.app.android.otobana.settings.VisualizerSettings
 import net.banatech.app.android.otobana.settings.VisualizerStyle
 
@@ -109,6 +110,17 @@ fun SettingsSheet(
                     enabled = hasCharacterModel,
                     onCheckedChange = { v -> onChange { it.copy(showCharacter = v) } },
                 )
+            }
+            SectionLabel(stringResource(R.string.dance))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DanceStyle.entries.forEach { dance ->
+                    FilterChip(
+                        selected = settings.dance == dance,
+                        enabled = hasCharacterModel && settings.showCharacter,
+                        onClick = { onChange { it.copy(dance = dance) } },
+                        label = { Text(stringResource(dance.label)) },
+                    )
+                }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
