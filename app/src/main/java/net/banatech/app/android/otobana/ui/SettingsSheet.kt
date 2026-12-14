@@ -30,6 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.banatech.app.android.otobana.R
@@ -49,7 +52,7 @@ fun SettingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         scrimColor = Color.Transparent,
-        containerColor = Color.Black.copy(alpha = 0.45f),
+        containerColor = Color.Black.copy(alpha = 0.6f),
         contentColor = Color.White,
         tonalElevation = 0.dp,
     ) {
@@ -60,7 +63,7 @@ fun SettingsSheet(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.visualizer_settings), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.visualizer_settings), style = MaterialTheme.typography.titleLarge.withShadow())
 
             SectionLabel(stringResource(R.string.style))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -91,7 +94,7 @@ fun SettingsSheet(
             LabeledSlider(stringResource(R.string.glow), settings.glow, 0f..1f) { v -> onChange { it.copy(glow = v) } }
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.particles), Modifier.weight(1f))
+                Text(stringResource(R.string.particles), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.withShadow())
                 Switch(checked = settings.particles, onCheckedChange = { v -> onChange { it.copy(particles = v) } })
             }
 
@@ -105,7 +108,7 @@ fun SettingsSheet(
 @Composable
 private fun SectionLabel(text: String) {
     Spacer(Modifier.height(4.dp))
-    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.typography.titleSmall.withShadow(), color = Color.White.copy(alpha = 0.9f))
 }
 
 @Composable
@@ -121,8 +124,9 @@ private fun PaletteSwatch(palette: ColorPalette, hueShift: Float, selected: Bool
         )
         Text(
             stringResource(palette.label),
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium.withShadow(),
+            color = if (selected) Color.White else Color.White.copy(alpha = 0.75f),
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
         )
     }
 }
@@ -130,7 +134,10 @@ private fun PaletteSwatch(palette: ColorPalette, hueShift: Float, selected: Bool
 @Composable
 private fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
     Column {
-        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(label, style = MaterialTheme.typography.bodyLarge.withShadow())
         Slider(value = value, onValueChange = onChange, valueRange = range)
     }
 }
+
+/** 透けた背景の明るい部分に重なっても読めるよう文字に影を付ける */
+private fun TextStyle.withShadow() = copy(shadow = Shadow(Color.Black, blurRadius = 8f))
