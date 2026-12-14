@@ -6,6 +6,7 @@ import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 // MMDLoaderはthree.jsのr172で削除されたため、threeのバージョンを上げるときは代わりが必要
 import { MMDLoader } from 'three/examples/jsm/loaders/MMDLoader.js';
 import { Motion } from './motion.js';
+import { SleeveSmoother } from './smoothing.js';
 import { parseVmd } from './vmd.js';
 
 const params = new URLSearchParams(location.search);
@@ -83,7 +84,9 @@ class Character {
       // 剛体をつなぐ位置は今の姿勢を基準に決まるため、必ず元の姿勢で作る
       motion.resetPose();
       mesh.updateMatrixWorld(true);
-      this.physics = new MMDPhysics(mesh, mmd.rigidBodies, mmd.constraints);
+      // 画面の更新間隔と刻みが近いと、1回の更新で進む量がばらついて震えて見えるため、十分に細かくする
+      this.physics = new MMDPhysics(mesh, mmd.rigidBodies, mmd.constraints, { unitStep: 1 / 240, maxStepNum: 24 });
+      this.sleeves = new SleeveSmoother(mesh, mmd.rigidBodies);
     }
     this.time = this.targetTime(performance.now());
     this.pose();
@@ -115,12 +118,14 @@ class Character {
     this.pose();
     if (jumped) this.settlePhysics();
     else this.physics?.update(delta);
+    this.sleeves?.update(delta);
   }
 
   // 姿勢が大きく飛んだときに、髪や服が振り回されないよう落ち着いた状態から始める
   settlePhysics() {
     this.physics?.reset();
     this.physics?.warmup(60);
+    this.sleeves?.reset();
   }
 }
 
