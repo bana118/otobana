@@ -42,6 +42,7 @@ import net.banatech.app.android.otobana.character.CharacterWebView
 import net.banatech.app.android.otobana.media.NowPlayingMonitor
 import net.banatech.app.android.otobana.settings.VisualizerSettingsStore
 import net.banatech.app.android.otobana.ui.OtobanaScreen
+import net.banatech.app.android.otobana.ui.SettingsSheet
 import net.banatech.app.android.otobana.ui.VisualizerBackground
 
 class MainActivity : ComponentActivity() {
@@ -132,32 +133,19 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun BackgroundLayer() {
-        val frame by audioAnalyzer.frame.collectAsState()
         val visualizerSettings by settingsStore.settings.collectAsState()
-        VisualizerBackground(frame, visualizerSettings, Modifier.fillMaxSize().background(Color.Black))
+        VisualizerBackground(audioAnalyzer.frame, visualizerSettings, Modifier.fillMaxSize().background(Color.Black))
     }
 
     @Composable
     private fun UiLayer() {
-        val analyzerStatus by audioAnalyzer.status.collectAsState()
+        val analyzerError by audioAnalyzer.error.collectAsState()
         val nowPlaying by nowPlayingMonitor.nowPlaying.collectAsState()
         val volume by volumeMonitor.volume.collectAsState()
-        val visualizerSettings by settingsStore.settings.collectAsState()
-        val characterModel by characterModelStore.model.collectAsState()
-        val characterMotion by characterModelStore.motion.collectAsState()
         KeepScreenOn(enabled = nowPlaying?.isPlaying == true)
         MaterialTheme(colorScheme = darkColorScheme()) {
             OtobanaScreen(
-                visualizerSettings = visualizerSettings,
-                onVisualizerSettingsChange = settingsStore::update,
-                onVisualizerSettingsReset = settingsStore::reset,
-                characterModel = characterModel,
-                characterMotion = characterMotion,
-                onSelectCharacterVariant = characterModelStore::selectVariant,
-                // zipのMIMEタイプはファイルアプリによって異なるため、全ファイルから選ばせる
-                onImportCharacter = { characterModelLauncher.launch(arrayOf("*/*")) },
-                onImportCharacterMotion = { characterMotionLauncher.launch(arrayOf("*/*")) },
-                analyzerStatus = analyzerStatus,
+                analyzerError = analyzerError,
                 nowPlaying = nowPlaying,
                 volume = volume,
                 hasNotificationAccess = hasNotificationAccess.value,
@@ -171,8 +159,28 @@ class MainActivity : ComponentActivity() {
                 onSkipNext = nowPlayingMonitor::skipToNext,
                 onSkipPrevious = nowPlayingMonitor::skipToPrevious,
                 onVolumeChange = volumeMonitor::setVolume,
+                settingsSheet = { onDismiss -> CurrentSettingsSheet(onDismiss) },
             )
         }
+    }
+
+    @Composable
+    private fun CurrentSettingsSheet(onDismiss: () -> Unit) {
+        val visualizerSettings by settingsStore.settings.collectAsState()
+        val characterModel by characterModelStore.model.collectAsState()
+        val characterMotion by characterModelStore.motion.collectAsState()
+        SettingsSheet(
+            settings = visualizerSettings,
+            onChange = settingsStore::update,
+            onReset = settingsStore::reset,
+            characterModel = characterModel,
+            characterMotion = characterMotion,
+            onSelectCharacterVariant = characterModelStore::selectVariant,
+            // zipのMIMEタイプはファイルアプリによって異なるため、全ファイルから選ばせる
+            onImportCharacter = { characterModelLauncher.launch(arrayOf("*/*")) },
+            onImportCharacterMotion = { characterMotionLauncher.launch(arrayOf("*/*")) },
+            onDismiss = onDismiss,
+        )
     }
 
     override fun onStart() {

@@ -23,20 +23,14 @@ class AudioFrame(
 
 const val BAND_COUNT = 64
 
-sealed interface AnalyzerStatus {
-    data object Stopped : AnalyzerStatus
-    data object Running : AnalyzerStatus
-    data class Error(val message: String) : AnalyzerStatus
-}
-
 class AudioAnalyzer {
     private var visualizer: Visualizer? = null
 
     private val _frame = MutableStateFlow(AudioFrame.EMPTY)
     val frame: StateFlow<AudioFrame> = _frame.asStateFlow()
 
-    private val _status = MutableStateFlow<AnalyzerStatus>(AnalyzerStatus.Stopped)
-    val status: StateFlow<AnalyzerStatus> = _status.asStateFlow()
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error.asStateFlow()
 
     @Volatile
     private var latestWaveform = FloatArray(0)
@@ -67,9 +61,9 @@ class AudioAnalyzer {
             )
             v.enabled = true
             visualizer = v
-            _status.value = AnalyzerStatus.Running
+            _error.value = null
         } catch (e: RuntimeException) {
-            _status.value = AnalyzerStatus.Error(e.message ?: e.javaClass.simpleName)
+            _error.value = e.message ?: e.javaClass.simpleName
         }
     }
 
@@ -80,7 +74,6 @@ class AudioAnalyzer {
         }
         visualizer = null
         _frame.value = AudioFrame.EMPTY
-        if (_status.value == AnalyzerStatus.Running) _status.value = AnalyzerStatus.Stopped
     }
 
     private fun analyze(fft: ByteArray, samplingRateHz: Float, waveform: FloatArray): AudioFrame {
@@ -94,28 +87,24 @@ class AudioAnalyzer {
 
         val bands = FloatArray(BAND_COUNT)
         for (b in 0 until BAND_COUNT) {
-            val lowHz = bandEdgeHz(b)
-            val highHz = bandEdgeHz(b + 1)
-            val lowBin = (lowHz / binHz).toInt().coerceIn(1, binCount - 1)
-            val highBin = (highHz / binHz).toInt().coerceIn(lowBin + 1, binCount)
+            val lowBin = (BAND_EDGES_HZ[b] / binHz).toInt().coerceIn(1, binCount - 1)
+            val highBin = (BAND_EDGES_HZ[b + 1] / binHz).toInt().coerceIn(lowBin + 1, binCount)
             var peak = 0f
             for (k in lowBin until highBin) peak = maxOf(peak, magnitudes[k])
             val db = 20f * log10(peak + 1f)
             bands[b] = ((db - DB_FLOOR) / DB_RANGE).coerceIn(0f, 1f)
         }
 
-        val bassBands = BAND_COUNT / 8
-        val bass = bands.take(bassBands).average().toFloat()
+        val bass = bands.copyOf(BASS_BAND_COUNT).average().toFloat()
         val energy = bands.average().toFloat()
         return AudioFrame(bands, waveform, bass, energy)
     }
 
-    private fun bandEdgeHz(index: Int): Float =
-        MIN_HZ * (MAX_HZ / MIN_HZ).pow(index.toFloat() / BAND_COUNT)
-
     private companion object {
         const val MIN_HZ = 40f
         const val MAX_HZ = 16000f
+        const val BASS_BAND_COUNT = BAND_COUNT / 8
+        val BAND_EDGES_HZ = FloatArray(BAND_COUNT + 1) { MIN_HZ * (MAX_HZ / MIN_HZ).pow(it.toFloat() / BAND_COUNT) }
         const val DB_FLOOR = 8f
         const val DB_RANGE = 36f
     }

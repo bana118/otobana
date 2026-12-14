@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import kotlinx.coroutines.flow.StateFlow
 import net.banatech.app.android.otobana.audio.AudioFrame
 import net.banatech.app.android.otobana.audio.BAND_COUNT
 import net.banatech.app.android.otobana.settings.VisualizerSettings
@@ -128,20 +130,19 @@ private class VisualizerState {
 }
 
 @Composable
-fun VisualizerBackground(frame: AudioFrame, settings: VisualizerSettings, modifier: Modifier = Modifier) {
-    val latestFrame by rememberUpdatedState(frame)
+fun VisualizerBackground(frames: StateFlow<AudioFrame>, settings: VisualizerSettings, modifier: Modifier = Modifier) {
     val latestSettings by rememberUpdatedState(settings)
     val state = remember { VisualizerState() }
     val lut = remember(settings.palette, settings.hueShift) { PaletteLut(settings.palette, settings.hueShift) }
     var frameTick by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(frames) {
         var last = 0L
         while (true) {
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.1f)
                 last = now
-                state.update(latestFrame, latestSettings, dt)
+                state.update(frames.value, latestSettings, dt)
                 frameTick = now
             }
         }
@@ -150,7 +151,7 @@ fun VisualizerBackground(frame: AudioFrame, settings: VisualizerSettings, modifi
     Canvas(modifier) {
         // frameTickを読むことで毎フレーム再描画させる
         frameTick
-        val ctx = DrawContext(state, lut, settings)
+        val ctx = DrawContext(state, lut, settings.glow)
         drawBackdrop(ctx)
         if (settings.particles) drawParticles(ctx)
         when (settings.style) {
@@ -162,9 +163,8 @@ fun VisualizerBackground(frame: AudioFrame, settings: VisualizerSettings, modifi
     }
 }
 
-private class DrawContext(val s: VisualizerState, val lut: PaletteLut, val settings: VisualizerSettings) {
+private class DrawContext(val s: VisualizerState, val lut: PaletteLut, val glow: Float) {
     fun color(position: Float) = lut.colorAt(s.colorPhase + position)
-    val glow get() = settings.glow
 }
 
 private fun DrawScope.focus() = Offset(size.width / 2f, size.height * 0.4f)
@@ -343,7 +343,7 @@ private fun DrawScope.drawRings(c: DrawContext) {
         val startAngle = (s.timeSec * (20f + r * 6f) * direction) % 360f
         val sweep = 120f + level * 200f
         val topLeft = center - Offset(radius, radius)
-        val arcSize = androidx.compose.ui.geometry.Size(radius * 2, radius * 2)
+        val arcSize = Size(radius * 2, radius * 2)
         val stroke = unit * (0.004f + level * 0.012f)
         for (k in 0 until 2) {
             val angle = startAngle + k * 180f

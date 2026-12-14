@@ -30,7 +30,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,24 +48,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import net.banatech.app.android.otobana.R
-import net.banatech.app.android.otobana.audio.AnalyzerStatus
 import net.banatech.app.android.otobana.audio.Volume
-import net.banatech.app.android.otobana.character.CharacterModel
-import net.banatech.app.android.otobana.character.CharacterMotion
 import net.banatech.app.android.otobana.media.NowPlaying
-import net.banatech.app.android.otobana.settings.VisualizerSettings
 
 @Composable
 fun OtobanaScreen(
-    visualizerSettings: VisualizerSettings,
-    onVisualizerSettingsChange: ((VisualizerSettings) -> VisualizerSettings) -> Unit,
-    onVisualizerSettingsReset: () -> Unit,
-    characterModel: CharacterModel?,
-    characterMotion: CharacterMotion?,
-    onSelectCharacterVariant: (String) -> Unit,
-    onImportCharacter: () -> Unit,
-    onImportCharacterMotion: () -> Unit,
-    analyzerStatus: AnalyzerStatus,
+    analyzerError: String?,
     nowPlaying: NowPlaying?,
     volume: Volume,
     hasNotificationAccess: Boolean,
@@ -78,6 +65,7 @@ fun OtobanaScreen(
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
     onVolumeChange: (Int) -> Unit,
+    settingsSheet: @Composable (onDismiss: () -> Unit) -> Unit,
 ) {
     var showSettings by remember { mutableStateOf(false) }
 
@@ -100,8 +88,8 @@ fun OtobanaScreen(
             if (!hasRecordAudio) {
                 PermissionCard(stringResource(R.string.record_audio_required), stringResource(R.string.grant), onRequestRecordAudio)
             }
-            if (analyzerStatus is AnalyzerStatus.Error) {
-                Text(stringResource(R.string.analyzer_error, analyzerStatus.message), color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall)
+            if (analyzerError != null) {
+                Text(stringResource(R.string.analyzer_error, analyzerError), color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall)
             }
         }
 
@@ -117,19 +105,7 @@ fun OtobanaScreen(
         }
     }
 
-    if (showSettings) {
-        SettingsSheet(
-            settings = visualizerSettings,
-            onChange = onVisualizerSettingsChange,
-            onReset = onVisualizerSettingsReset,
-            characterModel = characterModel,
-            characterMotion = characterMotion,
-            onSelectCharacterVariant = onSelectCharacterVariant,
-            onImportCharacter = onImportCharacter,
-            onImportCharacterMotion = onImportCharacterMotion,
-            onDismiss = { showSettings = false },
-        )
-    }
+    if (showSettings) settingsSheet { showSettings = false }
 }
 
 @Composable
@@ -220,20 +196,16 @@ private fun ProgressBar(nowPlaying: NowPlaying, onSeek: (Long) -> Unit) {
             delay(250)
         }
     }
-    var dragging by remember { mutableStateOf(false) }
-    var dragValue by remember { mutableFloatStateOf(0f) }
+    var dragPosition by remember { mutableStateOf<Long?>(null) }
 
-    val position = if (dragging) dragValue.toLong() else nowPlaying.currentPositionMs(now)
+    val position = dragPosition ?: nowPlaying.currentPositionMs(now)
     Column {
         Slider(
             value = position.toFloat(),
-            onValueChange = {
-                dragging = true
-                dragValue = it
-            },
+            onValueChange = { dragPosition = it.toLong() },
             onValueChangeFinished = {
-                onSeek(dragValue.toLong())
-                dragging = false
+                dragPosition?.let(onSeek)
+                dragPosition = null
             },
             valueRange = 0f..nowPlaying.durationMs.toFloat(),
             colors = sliderColors(),
