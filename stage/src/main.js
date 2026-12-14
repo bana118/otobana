@@ -5,6 +5,7 @@ import { MMDPhysics } from 'three/examples/jsm/animation/MMDPhysics.js';
 import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 // MMDLoaderはthree.jsのr172で削除されたため、threeのバージョンを上げるときは代わりが必要
 import { MMDLoader } from 'three/examples/jsm/loaders/MMDLoader.js';
+import { Facing } from './facing.js';
 import { Motion } from './motion.js';
 import { coverUnderwear, SkirtLimiter } from './skirt.js';
 import { SleeveSmoother } from './smoothing.js';
@@ -76,6 +77,7 @@ function tick(now) {
 class Character {
   constructor(mesh, motion) {
     this.motion = motion;
+    this.facing = Facing.measure(motion);
     this.mesh = mesh;
     const mmd = mesh.geometry.userData.MMD;
     const bones = mesh.skeleton.bones;
@@ -118,6 +120,7 @@ class Character {
       this.time = expected + (target - expected) * 0.1;
     }
     this.pose();
+    this.facing?.applyTo(view, this.time);
     if (jumped) this.settlePhysics();
     else this.physics?.update(delta);
     this.sleeves?.update(delta);
@@ -203,12 +206,6 @@ async function start() {
   const margin = size.y * 0.12;
   size.y += margin;
   view.position.y -= margin / 2;
-  const facing = motion.measureFacing();
-  if (facing) {
-    view.position.x = facing.position.x;
-    view.position.z = facing.position.z;
-    view.rotation.y = facing.yaw;
-  }
   frameCamera();
   character = new Character(mesh, motion);
   activeUntil = performance.now() + SETTLE_MS;

@@ -70,7 +70,17 @@ export class Motion {
   apply(time) {
     // IKや付与、物理演算は前のフレームの姿勢に上書きしていくため、毎回元の姿勢に戻してから適用する
     this.resetPose();
-    for (const { rest: { bone, position }, track, scale } of this.bones) {
+    this.applyBones(this.bones, time);
+    for (const { index, track: { times, weights } } of this.morphs) {
+      const i = findKey(times, time);
+      const j = Math.min(i + 1, times.length - 1);
+      const x = j > i ? THREE.MathUtils.clamp((time - times[i]) / (times[j] - times[i]), 0, 1) : 0;
+      this.mesh.morphTargetInfluences[index] = weights[i] + (weights[j] - weights[i]) * x;
+    }
+  }
+
+  applyBones(targets, time) {
+    for (const { rest: { bone, position }, track, scale } of targets) {
       const { times, positions, rotations, curves } = track;
       const i = findKey(times, time);
       const j = Math.min(i + 1, times.length - 1);
@@ -84,27 +94,28 @@ export class Motion {
       bone.quaternion.fromArray(rotations, i * 4);
       if (x > 0) bone.quaternion.slerp(this.next.fromArray(rotations, j * 4), ease(curves, j * 16 + 3, x));
     }
-    for (const { index, track: { times, weights } } of this.morphs) {
-      const i = findKey(times, time);
-      const j = Math.min(i + 1, times.length - 1);
-      const x = j > i ? THREE.MathUtils.clamp((time - times[i]) / (times[j] - times[i]), 0, 1) : 0;
-      this.mesh.morphTargetInfluences[index] = weights[i] + (weights[j] - weights[i]) * x;
-    }
   }
 
-  /** 全体を通した顔の平均の向き（Y軸まわりの角度）と平均の位置。斜めを向いて歌うモーションを正面から映すために使う */
-  measureFacing(samples = 80) {
-    const head = this.mesh.skeleton.getBoneByName('頭');
-    if (!head) return null;
-    const direction = new THREE.Vector3();
-    const position = new THREE.Vector3();
+  /** 指定したボーンの、一定間隔ごとのワールド座標での正面の向きと位置を調べる */
+  trace(boneName, interval) {
+    const bone = this.mesh.skeleton.getBoneByName(boneName);
+    if (!bone) return null;
+    // 長い曲でも短時間で終わるよう、そのボーンの向きに関わる親だけを動かす
+    const chain = new Set();
+    for (let current = bone; current?.isBone; current = current.parent) chain.add(current);
+    const targets = this.bones.filter(({ rest }) => chain.has(rest.bone));
     const rotation = new THREE.Quaternion();
-    for (let i = 0; i < samples; i++) {
-      this.apply((this.duration * i) / samples);
-      this.mesh.updateMatrixWorld(true);
-      direction.add(new THREE.Vector3(0, 0, 1).applyQuaternion(head.getWorldQuaternion(rotation)));
-      position.add(head.getWorldPosition(new THREE.Vector3()));
+    const samples = [];
+    this.resetPose();
+    for (let time = 0; time <= this.duration; time += interval) {
+      this.applyBones(targets, time);
+      bone.updateWorldMatrix(true, false);
+      samples.push({
+        direction: new THREE.Vector3(0, 0, 1).applyQuaternion(bone.getWorldQuaternion(rotation)),
+        position: bone.getWorldPosition(new THREE.Vector3()),
+      });
     }
-    return { yaw: Math.atan2(direction.x, direction.z), position: position.divideScalar(samples) };
+    this.resetPose();
+    return samples;
   }
 }
