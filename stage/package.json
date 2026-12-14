@@ -1,0 +1,14 @@
+{
+  "name": "otobana-stage",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020 --outfile=../app/src/main/assets/stage/stage.js && cp src/index.html ../app/src/main/assets/stage/index.html"
+  },
+  "dependencies": {
+    "three": "0.169.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0"
+  }
+}
