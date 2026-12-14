@@ -1,9 +1,14 @@
 package net.banatech.app.android.otobana.ui
 
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -68,14 +75,23 @@ fun OtobanaScreen(
     settingsSheet: @Composable (onDismiss: () -> Unit) -> Unit,
 ) {
     var showSettings by remember { mutableStateOf(false) }
+    var showControls by rememberSaveable { mutableStateOf(true) }
 
     // 背景のビジュアライザーとキャラクターは下のレイヤーに描くため、ここでは塗りつぶさない
-    Box(Modifier.fillMaxSize()) {
-        IconButton(
-            onClick = { showSettings = true },
-            modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp),
-        ) {
-            Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.visualizer_settings), tint = Color.White.copy(alpha = 0.8f))
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = null,
+                indication = null,
+                onClickLabel = stringResource(if (showControls) R.string.hide_controls else R.string.show_controls),
+                onClick = { showControls = !showControls },
+            ),
+    ) {
+        AnimatedVisibility(showControls, Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
+            IconButton(onClick = { showSettings = true }, modifier = Modifier.safeDrawingPadding().padding(8.dp)) {
+                Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.visualizer_settings), tint = Color.White.copy(alpha = 0.8f))
+            }
         }
 
         Column(
@@ -93,15 +109,18 @@ fun OtobanaScreen(
             }
         }
 
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
-                .safeDrawingPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-        ) {
-            NowPlayingPanel(nowPlaying, volume, onSeek, onPlayPause, onSkipNext, onSkipPrevious, onVolumeChange)
+        AnimatedVisibility(showControls, Modifier.align(Alignment.BottomCenter), enter = fadeIn(), exit = fadeOut()) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    // ボタンやスライダーを押し損ねたときに、パネルが消えないようにする
+                    .pointerInput(Unit) { detectTapGestures() }
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
+                    .safeDrawingPadding()
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+            ) {
+                NowPlayingPanel(nowPlaying, volume, onSeek, onPlayPause, onSkipNext, onSkipPrevious, onVolumeChange)
+            }
         }
     }
 

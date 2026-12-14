@@ -12,6 +12,8 @@
     <string name="pause">一時停止</string>
     <string name="skip_next">次の曲</string>
     <string name="skip_previous">前の曲</string>
+    <string name="hide_controls">操作パネルを隠す</string>
+    <string name="show_controls">操作パネルを表示</string>
     <string name="visualizer_settings">ビジュアライザーの設定</string>
     <string name="style">種類</string>
     <string name="style_radial">サークル</string>
