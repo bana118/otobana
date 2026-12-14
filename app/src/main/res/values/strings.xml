@@ -12,4 +12,24 @@
     <string name="pause">一時停止</string>
     <string name="skip_next">次の曲</string>
     <string name="skip_previous">前の曲</string>
+    <string name="visualizer_settings">ビジュアライザーの設定</string>
+    <string name="style">種類</string>
+    <string name="style_radial">サークル</string>
+    <string name="style_spectrum">スペクトラム</string>
+    <string name="style_wave">ウェーブ</string>
+    <string name="style_rings">リング</string>
+    <string name="palette">カラー</string>
+    <string name="palette_rainbow">レインボー</string>
+    <string name="palette_teal">ティール</string>
+    <string name="palette_sakura">サクラ</string>
+    <string name="palette_sunset">サンセット</string>
+    <string name="palette_ocean">オーシャン</string>
+    <string name="palette_neon">ネオン</string>
+    <string name="palette_mono">モノクロ</string>
+    <string name="hue_shift">色相</string>
+    <string name="color_cycle_speed">色の変化の速さ</string>
+    <string name="sensitivity">感度</string>
+    <string name="glow">光の強さ</string>
+    <string name="particles">パーティクル</string>
+    <string name="reset">調整をリセット</string>
 </resources>
