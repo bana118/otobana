@@ -53,10 +53,14 @@ import net.banatech.app.android.otobana.audio.AnalyzerStatus
 import net.banatech.app.android.otobana.audio.AudioFrame
 import net.banatech.app.android.otobana.audio.Volume
 import net.banatech.app.android.otobana.media.NowPlaying
+import net.banatech.app.android.otobana.settings.VisualizerSettings
 
 @Composable
 fun OtobanaScreen(
     frame: AudioFrame,
+    visualizerSettings: VisualizerSettings,
+    onVisualizerSettingsChange: ((VisualizerSettings) -> VisualizerSettings) -> Unit,
+    onVisualizerSettingsReset: () -> Unit,
     analyzerStatus: AnalyzerStatus,
     nowPlaying: NowPlaying?,
     volume: Volume,
@@ -70,11 +74,20 @@ fun OtobanaScreen(
     onSkipPrevious: () -> Unit,
     onVolumeChange: (Int) -> Unit,
 ) {
+    var showSettings by remember { mutableStateOf(false) }
+
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        VisualizerBackground(frame, Modifier.fillMaxSize())
+        VisualizerBackground(frame, visualizerSettings, Modifier.fillMaxSize())
+
+        IconButton(
+            onClick = { showSettings = true },
+            modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp),
+        ) {
+            Icon(painterResource(R.drawable.ic_tune), stringResource(R.string.visualizer_settings), tint = Color.White.copy(alpha = 0.8f))
+        }
 
         Column(
-            Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(16.dp),
+            Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(start = 16.dp, end = 64.dp, top = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (!hasNotificationAccess) {
@@ -98,6 +111,15 @@ fun OtobanaScreen(
         ) {
             NowPlayingPanel(nowPlaying, volume, onSeek, onPlayPause, onSkipNext, onSkipPrevious, onVolumeChange)
         }
+    }
+
+    if (showSettings) {
+        SettingsSheet(
+            settings = visualizerSettings,
+            onChange = onVisualizerSettingsChange,
+            onReset = onVisualizerSettingsReset,
+            onDismiss = { showSettings = false },
+        )
     }
 }
 

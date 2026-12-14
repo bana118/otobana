@@ -22,11 +22,13 @@ import androidx.core.view.WindowInsetsControllerCompat
 import net.banatech.app.android.otobana.audio.AudioAnalyzer
 import net.banatech.app.android.otobana.audio.VolumeMonitor
 import net.banatech.app.android.otobana.media.NowPlayingMonitor
+import net.banatech.app.android.otobana.settings.VisualizerSettingsStore
 import net.banatech.app.android.otobana.ui.OtobanaScreen
 
 class MainActivity : ComponentActivity() {
     private lateinit var nowPlayingMonitor: NowPlayingMonitor
     private lateinit var volumeMonitor: VolumeMonitor
+    private lateinit var settingsStore: VisualizerSettingsStore
     private val audioAnalyzer = AudioAnalyzer()
 
     private val hasNotificationAccess = mutableStateOf(false)
@@ -48,15 +50,20 @@ class MainActivity : ComponentActivity() {
 
         nowPlayingMonitor = NowPlayingMonitor(this)
         volumeMonitor = VolumeMonitor(this)
+        settingsStore = VisualizerSettingsStore(this)
 
         setContent {
             val frame by audioAnalyzer.frame.collectAsState()
             val analyzerStatus by audioAnalyzer.status.collectAsState()
             val nowPlaying by nowPlayingMonitor.nowPlaying.collectAsState()
             val volume by volumeMonitor.volume.collectAsState()
+            val visualizerSettings by settingsStore.settings.collectAsState()
             MaterialTheme(colorScheme = darkColorScheme()) {
                 OtobanaScreen(
                     frame = frame,
+                    visualizerSettings = visualizerSettings,
+                    onVisualizerSettingsChange = settingsStore::update,
+                    onVisualizerSettingsReset = settingsStore::reset,
                     analyzerStatus = analyzerStatus,
                     nowPlaying = nowPlaying,
                     volume = volume,
