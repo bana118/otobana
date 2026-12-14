@@ -44,6 +44,7 @@ export function groove(b, amp, { width = 1, steps = 1 } = {}) {
     leftCurl: [0.3],
     rightCurl: [0.3],
     smile: [0],
+    joy: [0],
     mouth: [0],
   };
 }
@@ -183,8 +184,72 @@ function offerHands(b, amp, local) {
   };
 }
 
+// ここからペンライトを持つ踊り
+const GRIP = { leftCurl: [1.35], rightCurl: [1.35] };
+
+// 両手のペンライトをそろえて、頭上に大きな弧を描く
+function lightArc(b, amp) {
+  const s = swing(b / 2 - 0.1) * amp;
+  return {
+    ...groove(b, amp), ...GRIP,
+    leftHand: [0.44 + 0.22 * s, 0.62 - 0.12 * s * s, 0.24],
+    rightHand: [0.44 - 0.22 * s, 0.62 - 0.12 * s * s, 0.24],
+    leftElbow: [1, -0.5, 0], rightElbow: [1, -0.5, 0],
+    leftWrist: [1.5, 0, -0.3 * s], rightWrist: [1.5, 0, 0.3 * s],
+    leftShrug: [0.15], rightShrug: [0.15],
+    mouth: [0.4],
+  };
+}
+
+// 左右のペンライトを1拍ずつ交互に突き上げる
+function lightPump(b, amp) {
+  const up = (k) => (0.5 + 0.5 * cos(PI * (b - k))) ** 1.3;
+  const hand = (k) => [mix(0.24, 0.3, k) + 0.9 * k * (1 - k), mix(-0.26, 0.76 * amp, k), mix(0.42, 0.22, k)];
+  const l = up(0);
+  const r = up(1);
+  return {
+    ...groove(b, amp), ...GRIP,
+    leftHand: hand(l), rightHand: hand(r),
+    leftElbow: [1, -0.7, 0], rightElbow: [1, -0.7, 0],
+    leftWrist: [1.5, 0, 0], rightWrist: [1.5, 0, 0],
+    leftShrug: [0.16 * l], rightShrug: [0.16 * r],
+    mouth: [0.5],
+  };
+}
+
+// 体の両脇で、外回りの大きな円を描く
+function lightCircle(b, amp) {
+  const a = (PI * b) / 2;
+  const hand = [0.6 + 0.18 * sin(a) * amp, 0.12 + 0.42 * cos(a) * amp, 0.3];
+  return {
+    ...groove(b, amp, { width: 0.8 }), ...GRIP,
+    leftHand: hand, rightHand: hand,
+    leftElbow: [0.9, -0.7, -0.2], rightElbow: [0.9, -0.7, -0.2],
+    leftWrist: [1.5, 0, 0], rightWrist: [1.5, 0, 0],
+    mouth: [0.3],
+  };
+}
+
+// 胸の前で交差させてから、4拍ごとに頭上へ大きく開く
+function lightBurst(b, amp, local) {
+  const phase = ((local % 4) + 4) % 4;
+  const open = smooth((phase - 1.2) / 0.9) * (1 - smooth((phase - 3.1) / 0.9));
+  const hand = [mix(-0.02, 0.58, open) + 1.2 * open * (1 - open), mix(-0.12, 0.62 * amp, open), mix(0.46, 0.2, open) + 0.2 * open * (1 - open)];
+  return {
+    ...groove(b, amp, { width: mix(1, 0.6, open) }), ...GRIP,
+    leftHand: hand, rightHand: hand,
+    leftElbow: [1, -0.7, 0], rightElbow: [1, -0.7, 0],
+    leftWrist: [1.5, 0, 0], rightWrist: [1.5, 0, 0],
+    leftShrug: [0.18 * open], rightShrug: [0.18 * open],
+    joy: [smooth((local - 1.2) * 2) * smooth((7.4 - local) * 2)],
+  };
+}
+
 // 引数は (通算の拍, 動きの大きさ, 技の中の拍)。切り替わりの手前では技の中の拍が負になる
-export const MOVES = [stepSway, cheekFists, waveHigh, stepSway, offerHands, sideClap];
+export const DANCES = {
+  groove: [stepSway, cheekFists, waveHigh, stepSway, offerHands, sideClap],
+  penlight: [lightArc, lightPump, lightCircle, lightBurst],
+};
 
 export function blend(a, b, t) {
   if (t <= 0) return a;

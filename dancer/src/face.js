@@ -17,13 +17,17 @@ export function createFace(vrm, camera) {
   let blinkTime = Infinity;
   let smileOn = false;
   let smile = 0;
+  let joyOn = false;
+  let joy = 0;
   let mouth = 0;
 
   return {
     update(dt, pose, { beat, playing }) {
       const em = vrm.expressionManager;
       smileOn = pose.smile[0] > (smileOn ? 0.3 : 0.6);
-      const wasClosed = smile > 0.5;
+      joyOn = pose.joy[0] > (joyOn ? 0.3 : 0.6);
+      joy = Math.min(1, Math.max(0, joy + (joyOn ? dt : -dt) / 0.12));
+      const wasClosed = Math.max(smile, joy) > 0.5;
       smile = Math.min(1, Math.max(0, smile + (smileOn ? dt : -dt) / 0.12));
 
       blinkTimer -= dt;
@@ -42,10 +46,12 @@ export function createFace(vrm, camera) {
       mouth += (target - mouth) * Math.min(1, dt * 6);
 
       if (em) {
-        em.setValue('relaxed', smooth(smile));
+        const laugh = smooth(joy);
+        em.setValue('happy', laugh);
+        em.setValue('relaxed', smooth(smile) * (1 - laugh));
         // 笑い目とまばたきが重なると、まぶたが二重に動いて崩れる
-        em.setValue('blink', blink * (1 - smooth(smile)));
-        em.setValue('aa', mouth);
+        em.setValue('blink', blink * (1 - smooth(Math.max(smile, joy))));
+        em.setValue('aa', mouth * (1 - laugh));
       }
 
       glanceTimer -= dt;

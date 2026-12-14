@@ -21,12 +21,17 @@ light.position.set(1, 1.5, 2);
 scene.add(light);
 
 // Kotlin側から毎フレーム渡される音の情報
+let danceStyle = params.get('dance') ?? 'groove';
 const audio = { bass: 0, energy: 0, playing: false };
 window.otobana = {
   setAudio(bass, energy, playing) {
     audio.bass = bass;
     audio.energy = energy;
     audio.playing = playing;
+  },
+  setDance(name) {
+    danceStyle = name;
+    dance?.setStyle(name);
   },
 };
 
@@ -64,7 +69,7 @@ loader.load(
     scene.add(vrm.scene);
 
     modelHeight = placeOnGround(vrm);
-    dance = createDance(vrm, camera);
+    dance = createDance(vrm, camera, danceStyle);
     resize();
     window.__ready = true;
   },
