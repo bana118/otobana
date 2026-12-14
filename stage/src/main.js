@@ -48,12 +48,14 @@ const MIN_FRAME_MS = 15;
 const SETTLE_MS = 2000;
 const SEEK_THRESHOLD = 0.5;
 
+// 読み込み途中の姿勢や、テクスチャの無い状態を見せないための印
+let revealed = false;
 let scheduled = false;
 let lastFrame = 0;
 let activeUntil = 0;
 
 function requestRender() {
-  if (scheduled) return;
+  if (!revealed || scheduled) return;
   scheduled = true;
   requestAnimationFrame(tick);
 }
@@ -158,10 +160,9 @@ resize();
 
 const fileUrl = (root, path) => `/${root}/${path.split('/').map(encodeURIComponent).join('/')}`;
 
-// モデルの読み込み完了後もテクスチャは遅れて届くため、揃った時点で描き直す
 const manager = new THREE.LoadingManager();
-manager.onProgress = requestRender;
-manager.onLoad = requestRender;
+// モデル本体の読み込み後も、テクスチャは遅れて届く
+const texturesLoaded = new Promise((resolve) => { manager.onLoad = resolve; });
 manager.onError = (url) => console.warn(`読み込めないファイル: ${decodeURI(url)}`);
 
 async function loadVmd(path) {
@@ -188,28 +189,51 @@ async function loadPhysicsEngine() {
   }
 }
 
+async function loadMotion() {
+  if (!params.get('motion')) return null;
+  const [body, face] = await Promise.all([loadVmd(params.get('motion')), loadVmd(params.get('face')), loadPhysicsEngine()]);
+  return { body, face };
+}
+
 async function start() {
-  const mesh = await new MMDLoader(manager).loadAsync(fileUrl('model', params.get('model')));
+  const [mesh, motionData] = await Promise.all([
+    new MMDLoader(manager).loadAsync(fileUrl('model', params.get('model'))),
+    // モーションを読み込めなくても、モデルだけは表示する
+    loadMotion().catch((error) => {
+      console.error(`モーションを読み込めません: ${error}`);
+      return null;
+    }),
+  ]);
+  await texturesLoaded;
+
   mesh.frustumCulled = false;
   coverUnderwear(mesh);
   scene.add(mesh);
   const bounds = new THREE.Box3().setFromObject(mesh);
   size = bounds.getSize(new THREE.Vector3());
   bounds.getCenter(view.position);
+  if (motionData) {
+    const motion = new Motion(mesh, motionData.body, motionData.face);
+    // 長い髪などは、揺れると元の姿勢より下まで届くことがある
+    const margin = size.y * 0.12;
+    size.y += margin;
+    view.position.y -= margin / 2;
+    character = new Character(mesh, motion);
+  }
   frameCamera();
-  requestRender();
+  reveal();
+}
 
-  if (!params.get('motion')) return;
-  const [body, face] = await Promise.all([loadVmd(params.get('motion')), loadVmd(params.get('face')), loadPhysicsEngine()]);
-  const motion = new Motion(mesh, body, face);
-  // 長い髪などは、揺れると元の姿勢より下まで届くことがある
-  const margin = size.y * 0.12;
-  size.y += margin;
-  view.position.y -= margin / 2;
-  frameCamera();
-  character = new Character(mesh, motion);
-  activeUntil = performance.now() + SETTLE_MS;
-  requestRender();
+function reveal() {
+  // 最初の描画はテクスチャの転送などで時間がかかるため、見えないうちに済ませてから浮かび上がらせる
+  effect.render(scene, camera);
+  requestAnimationFrame((now) => {
+    revealed = true;
+    lastFrame = now;
+    activeUntil = now + SETTLE_MS;
+    requestRender();
+    renderer.domElement.classList.add('revealed');
+  });
 }
 
 if (params.get('model')) {
