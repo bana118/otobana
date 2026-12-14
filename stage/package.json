@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020 --outfile=../app/src/main/assets/stage/stage.js && cp src/index.html node_modules/three/examples/jsm/libs/ammo.wasm.js node_modules/three/examples/jsm/libs/ammo.wasm.wasm ../app/src/main/assets/stage/"
+    "build": "esbuild src/main.js --bundle --minify --format=esm --target=es2020 --outfile=../app/src/main/assets/stage/stage.js && cp src/index.html THIRD_PARTY_LICENSES.txt node_modules/three/examples/jsm/libs/ammo.wasm.js node_modules/three/examples/jsm/libs/ammo.wasm.wasm ../app/src/main/assets/stage/"
   },
   "dependencies": {
     "three": "0.169.0"

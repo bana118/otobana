@@ -75,3 +75,7 @@ npm run build
 ```
 
 three.js は、MMD の読み込み機能（`MMDLoader`）が r172 で削除されたため 0.169.0 に固定しています。
+
+### 組み込んでいるライブラリ
+
+キャラクターの表示部分に組み込んでいる three.js などのライセンスは [THIRD_PARTY_LICENSES.txt](stage/THIRD_PARTY_LICENSES.txt) にまとめています。
