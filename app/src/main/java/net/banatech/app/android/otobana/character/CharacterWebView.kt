@@ -14,7 +14,7 @@ import androidx.webkit.WebViewAssetLoader
 import java.io.File
 
 /**
- * three-vrmで描画するちびキャラを、背景を透過したWebViewで表示する。
+ * three-vrmで描画するキャラクターを、背景を透過したWebViewで表示する。
  * Composeの中に埋め込むとWebViewの描画が画面に反映されないため、通常のViewとして重ねて使う
  */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")

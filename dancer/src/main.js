@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { createDance } from './dance.js';
-import { chibify } from './chibify.js';
+import { placeOnGround } from './ground.js';
 
 const params = new URLSearchParams(location.search);
 const modelUrl = params.get('model') ?? '/model/model.vrm';
@@ -43,11 +43,11 @@ function resize() {
   frameCamera();
 }
 
-// キャラクター全体が画面の高さに収まるようにカメラを引く
+// 手を上げても切れないよう、頭上に余白を取って全身を収める
 function frameCamera() {
   const fov = THREE.MathUtils.degToRad(camera.fov);
-  const target = modelHeight * 0.5;
-  const distance = (modelHeight * 0.62) / Math.tan(fov / 2);
+  const target = modelHeight * 0.58;
+  const distance = (modelHeight * 0.66) / Math.tan(fov / 2);
   camera.position.set(0, target, distance);
   camera.lookAt(0, target, 0);
 }
@@ -63,12 +63,7 @@ loader.load(
     vrm.scene.traverse((o) => { o.frustumCulled = false; });
     scene.add(vrm.scene);
 
-    modelHeight = chibify(vrm, {
-      head: Number(params.get('head') ?? 1.75),
-      body: Number(params.get('body') ?? 0.8),
-      legs: Number(params.get('legs') ?? 0.72),
-      tails: Number(params.get('tails') ?? 0.5),
-    });
+    modelHeight = placeOnGround(vrm);
     dance = createDance(vrm);
     resize();
     window.__ready = true;
