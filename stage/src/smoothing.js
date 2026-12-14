@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { simulatedBones } from './bones.js';
 
 const ARM_BONES = new Set(['左腕', '右腕', '左ひじ', '右ひじ', '左手首', '右手首']);
 const SMOOTHING_SECONDS = 0.09;
@@ -9,8 +10,6 @@ const SMOOTHING_SECONDS = 0.09;
  */
 export class SleeveSmoother {
   constructor(mesh, rigidBodies) {
-    const { bones } = mesh.skeleton;
-    const simulated = new Set(rigidBodies.filter((body) => body.type !== 0 && body.boneIndex >= 0).map((body) => bones[body.boneIndex]));
     const isOnArm = (bone) => {
       for (let parent = bone.parent; parent?.isBone; parent = parent.parent) {
         if (ARM_BONES.has(parent.name)) return true;
@@ -18,7 +17,7 @@ export class SleeveSmoother {
       return false;
     };
     const depth = (bone) => (bone.parent?.isBone ? depth(bone.parent) + 1 : 0);
-    this.items = [...simulated].filter(isOnArm)
+    this.items = simulatedBones(mesh, rigidBodies).filter(isOnArm)
       .sort((a, b) => depth(a) - depth(b))
       .map((bone) => ({ bone, position: bone.position.clone(), target: new THREE.Quaternion(), smoothed: null }));
     this.parentRotation = new THREE.Quaternion();

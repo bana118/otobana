@@ -78,9 +78,9 @@ function tick(now) {
 
 class Character {
   constructor(mesh, motion) {
+    this.mesh = mesh;
     this.motion = motion;
     this.facing = Facing.measure(motion);
-    this.mesh = mesh;
     const mmd = mesh.geometry.userData.MMD;
     const bones = mesh.skeleton.bones;
     this.ik = new CCDIKSolver(mesh, mmd.iks.filter((ik) => !motion.disabledIks.has(bones[ik.target].name)));
@@ -237,11 +237,5 @@ function reveal() {
 }
 
 if (params.get('model')) {
-  start().then(
-    () => { window.__ready = true; },
-    (error) => {
-      console.error(`読み込めません: ${error}`);
-      window.__error = String(error);
-    },
-  );
+  start().catch((error) => console.error(`読み込めません: ${error}`));
 }

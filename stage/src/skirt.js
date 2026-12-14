@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { simulatedBones } from './bones.js';
 
 const SKIRT_BONE_NAME = /スカート|ｽｶｰﾄ|skirt/i;
 const UNDERWEAR_MATERIAL_NAME = /ぱんつ|パンツ|ﾊﾟﾝﾂ|下着|ショーツ|pants|panty|panties/i;
@@ -7,9 +8,7 @@ const MAX_ANGLE = THREE.MathUtils.degToRad(5);
 /** 急に向きを変えたときなどに、勢いでスカートがめくれ上がらないよう、物理演算で動く角度に上限を付ける */
 export class SkirtLimiter {
   constructor(mesh, rigidBodies) {
-    const { bones } = mesh.skeleton;
-    const simulated = new Set(rigidBodies.filter((body) => body.type !== 0 && body.boneIndex >= 0).map((body) => bones[body.boneIndex]));
-    this.items = [...simulated].filter((bone) => SKIRT_BONE_NAME.test(bone.name))
+    this.items = simulatedBones(mesh, rigidBodies).filter((bone) => SKIRT_BONE_NAME.test(bone.name))
       .map((bone) => ({ bone, position: bone.position.clone(), quaternion: bone.quaternion.clone() }));
     this.limited = new THREE.Quaternion();
   }

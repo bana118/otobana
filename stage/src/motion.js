@@ -4,8 +4,8 @@ import { easeToEnd, findCorrection } from './corrections.js';
 // 一般的な等身のMMDモデルの、足の付け根の高さ
 const STANDARD_LEG_HEIGHT = 11;
 
-// time以前で最後のキーを二分探索する
-function findKey(times, time) {
+// timeを挟む前後のキーの番号と、その間での進み具合（0〜1）を返す
+function locate(times, time) {
   let low = 0;
   let high = times.length - 1;
   while (low < high) {
@@ -13,7 +13,9 @@ function findKey(times, time) {
     if (times[middle] <= time) low = middle;
     else high = middle - 1;
   }
-  return low;
+  const next = Math.min(low + 1, times.length - 1);
+  const x = next > low ? THREE.MathUtils.clamp((time - times[low]) / (times[next] - times[low]), 0, 1) : 0;
+  return { i: low, j: next, x };
 }
 
 // MMDの補間曲線（0〜127で表した制御点を持つ3次ベジェ）で、時間の進み具合を値の進み具合に変える
@@ -47,11 +49,11 @@ export class Motion {
 
     // 等身の違うモデルで移動量が大きくなりすぎないよう、足の長さの比で縮める
     const leg = mesh.skeleton.getBoneByName('左足');
-    const scale = leg ? leg.getWorldPosition(new THREE.Vector3()).y / STANDARD_LEG_HEIGHT : 1;
+    this.scale = leg ? leg.getWorldPosition(new THREE.Vector3()).y / STANDARD_LEG_HEIGHT : 1;
     this.bones = [];
     for (const [name, track] of body.bones) {
       const rest = this.rest.find(({ bone }) => bone.name === name);
-      if (rest) this.bones.push({ rest, track, scale });
+      if (rest) this.bones.push({ rest, track });
     }
 
     this.morphs = [];
@@ -74,24 +76,20 @@ export class Motion {
     this.resetPose();
     this.applyBones(this.bones, time);
     for (const { index, track: { times, weights } } of this.morphs) {
-      const i = findKey(times, time);
-      const j = Math.min(i + 1, times.length - 1);
-      const x = j > i ? THREE.MathUtils.clamp((time - times[i]) / (times[j] - times[i]), 0, 1) : 0;
+      const { i, j, x } = locate(times, time);
       this.mesh.morphTargetInfluences[index] = weights[i] + (weights[j] - weights[i]) * x;
     }
   }
 
   applyBones(targets, songTime) {
     const time = this.correction ? easeToEnd(songTime, this.correction.endsAt) : songTime;
-    for (const { rest: { bone, position }, track, scale } of targets) {
+    for (const { rest: { bone, position }, track } of targets) {
       const { times, positions, rotations, curves } = track;
-      const i = findKey(times, time);
-      const j = Math.min(i + 1, times.length - 1);
-      const x = j > i ? THREE.MathUtils.clamp((time - times[i]) / (times[j] - times[i]), 0, 1) : 0;
+      const { i, j, x } = locate(times, time);
       const at = (axis) => {
         const from = positions[i * 3 + axis];
         const to = positions[j * 3 + axis];
-        return (from === to ? from : from + (to - from) * ease(curves, j * 16 + axis, x)) * scale;
+        return (from === to ? from : from + (to - from) * ease(curves, j * 16 + axis, x)) * this.scale;
       };
       bone.position.set(position.x + at(0), position.y + at(1), position.z + at(2));
       bone.quaternion.fromArray(rotations, i * 4);
