@@ -11,6 +11,8 @@ import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.charset.Charset
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -34,19 +36,19 @@ class MmdArchiveTest {
     fun `Shift_JISのファイル名を展開できる`() {
         MmdArchive.extract(zip("モデル/標準.pmx", "モデル/t/顔.png"), destination)
         assertTrue(File(destination, "モデル/t/顔.png").isFile)
-        assertEquals("モデル/標準.pmx", MmdArchive.findModel(destination))
+        assertEquals(listOf("モデル/標準.pmx"), MmdArchive.findModels(destination))
     }
 
     @Test
     fun `UTF-8のファイル名を展開できる`() {
         MmdArchive.extract(zip("モデル/標準.pmx", charset = "UTF-8"), destination)
-        assertEquals("モデル/標準.pmx", MmdArchive.findModel(destination))
+        assertEquals(listOf("モデル/標準.pmx"), MmdArchive.findModels(destination))
     }
 
     @Test
-    fun `複数のモデルがあれば名前の短いものを選ぶ`() {
+    fun `複数のモデルがあれば名前の短いものを先頭にする`() {
         MmdArchive.extract(zip("a/model_star.pmx", "a/model.pmx"), destination)
-        assertEquals("a/model.pmx", MmdArchive.findModel(destination))
+        assertEquals(listOf("a/model.pmx", "a/model_star.pmx"), MmdArchive.findModels(destination))
     }
 
     @Test
@@ -54,7 +56,7 @@ class MmdArchiveTest {
         MmdArchive.extract(zip("a/tool.exe", "a/readme.txt"), destination)
         assertFalse(File(destination, "a/tool.exe").exists())
         assertTrue(File(destination, "a/readme.txt").isFile)
-        assertNull(MmdArchive.findModel(destination))
+        assertTrue(MmdArchive.findModels(destination).isEmpty())
     }
 
     @Test
@@ -66,5 +68,27 @@ class MmdArchiveTest {
     @Test
     fun `大きすぎるzipは中断する`() {
         assertThrows(IOException::class.java) { MmdArchive.extract(zip("a.pmx", size = 100), destination, maxTotalBytes = 50) }
+    }
+
+    private fun vmd(name: String, boneFrames: Int, morphFrames: Int) {
+        val buffer = ByteBuffer.allocate(50 + 4 + boneFrames * 111 + 4 + morphFrames * 23).order(ByteOrder.LITTLE_ENDIAN)
+        buffer.putInt(50, boneFrames)
+        buffer.putInt(54 + boneFrames * 111, morphFrames)
+        File(destination, name).apply { parentFile?.mkdirs() }.writeBytes(buffer.array())
+    }
+
+    @Test
+    fun `体と表情が別のVMDでもカメラと取り違えずに見つける`() {
+        vmd("a/cam.vmd", boneFrames = 0, morphFrames = 0)
+        vmd("a/face.vmd", boneFrames = 0, morphFrames = 3)
+        vmd("a/motion.vmd", boneFrames = 2, morphFrames = 1)
+        vmd("a/extra/raw.vmd", boneFrames = 2, morphFrames = 0)
+        assertEquals(MmdMotionFiles("a/motion.vmd", "a/face.vmd"), MmdArchive.findMotion(destination))
+    }
+
+    @Test
+    fun `カメラだけならモーションとして扱わない`() {
+        vmd("a/cam.vmd", boneFrames = 0, morphFrames = 0)
+        assertNull(MmdArchive.findMotion(destination))
     }
 }
