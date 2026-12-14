@@ -74,15 +74,7 @@ fun SettingsSheet(
             Text(stringResource(R.string.visualizer_settings), style = MaterialTheme.typography.titleLarge.withShadow())
 
             SectionLabel(stringResource(R.string.style))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                VisualizerStyle.entries.forEach { style ->
-                    FilterChip(
-                        selected = settings.style == style,
-                        onClick = { onChange { it.copy(style = style) } },
-                        label = { Text(stringResource(style.label)) },
-                    )
-                }
-            }
+            ChoiceChips(VisualizerStyle.entries, settings.style, { stringResource(it.label) }) { style -> onChange { it.copy(style = style) } }
 
             SectionLabel(stringResource(R.string.palette))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -101,37 +93,17 @@ fun SettingsSheet(
             LabeledSlider(stringResource(R.string.sensitivity), settings.sensitivity, 0.3f..2.5f) { v -> onChange { it.copy(sensitivity = v) } }
             LabeledSlider(stringResource(R.string.glow), settings.glow, 0f..1f) { v -> onChange { it.copy(glow = v) } }
 
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.particles), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.withShadow())
-                Switch(checked = settings.particles, onCheckedChange = { v -> onChange { it.copy(particles = v) } })
-            }
+            LabeledSwitch(stringResource(R.string.particles), settings.particles) { v -> onChange { it.copy(particles = v) } }
 
             SectionLabel(stringResource(R.string.character))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.show_character), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.withShadow())
-                Switch(
-                    checked = settings.showCharacter,
-                    enabled = characterModel != null,
-                    onCheckedChange = { v -> onChange { it.copy(showCharacter = v) } },
-                )
+            LabeledSwitch(stringResource(R.string.show_character), settings.showCharacter, enabled = characterModel != null) { v ->
+                onChange { it.copy(showCharacter = v) }
             }
             if (characterModel != null && characterModel.variants.size > 1) {
                 Text(stringResource(R.string.character_variant), style = MaterialTheme.typography.bodyLarge.withShadow())
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    characterModel.variants.forEach { path ->
-                        FilterChip(
-                            selected = path == characterModel.path,
-                            onClick = { onSelectCharacterVariant(path) },
-                            label = { Text(path.toDisplayName()) },
-                        )
-                    }
-                }
+                ChoiceChips(characterModel.variants, characterModel.path, { it.toDisplayName() }, onSelectCharacterVariant)
             }
-            ImportRow(
-                stringResource(R.string.character_model),
-                characterModel?.path?.toDisplayName(),
-                onImportCharacter,
-            )
+            ImportRow(stringResource(R.string.character_model), characterModel?.path?.toDisplayName(), onImportCharacter)
             ImportRow(stringResource(R.string.character_motion), characterMotion?.name, onImportCharacterMotion)
 
             TextButton(onClick = onReset, modifier = Modifier.align(Alignment.End)) {
@@ -166,6 +138,7 @@ private fun ImportRow(label: String, current: String?, onImport: () -> Unit) {
 
 @Composable
 private fun PaletteSwatch(palette: ColorPalette, hueShift: Float, selected: Boolean, onClick: () -> Unit) {
+    val colors = palette.shiftedColors(hueShift)
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
         Box(
             Modifier
@@ -173,7 +146,7 @@ private fun PaletteSwatch(palette: ColorPalette, hueShift: Float, selected: Bool
                 .border(2.dp, if (selected) Color.White else Color.Transparent, CircleShape)
                 .padding(4.dp)
                 .clip(CircleShape)
-                .background(Brush.sweepGradient(palette.previewColors(hueShift))),
+                .background(Brush.sweepGradient(colors + colors.first())),
         )
         Text(
             stringResource(palette.label),
@@ -181,6 +154,23 @@ private fun PaletteSwatch(palette: ColorPalette, hueShift: Float, selected: Bool
             color = if (selected) Color.White else Color.White.copy(alpha = 0.75f),
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
         )
+    }
+}
+
+@Composable
+private fun <T> ChoiceChips(choices: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.forEach { choice ->
+            FilterChip(selected = choice == selected, onClick = { onSelect(choice) }, label = { Text(label(choice)) })
+        }
+    }
+}
+
+@Composable
+private fun LabeledSwitch(label: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.withShadow())
+        Switch(checked = checked, enabled = enabled, onCheckedChange = onChange)
     }
 }
 
