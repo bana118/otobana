@@ -35,6 +35,7 @@ class VolumeMonitor(private val context: Context) {
     }
 
     fun setVolume(value: Int) {
+        if (value == _volume.value.current) return
         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
         _volume.value = read()
     }
