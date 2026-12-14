@@ -14,6 +14,7 @@ import android.provider.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.abs
 
 data class NowPlaying(
     val title: String,
@@ -28,9 +29,34 @@ data class NowPlaying(
 ) {
     fun currentPositionMs(now: Long = SystemClock.elapsedRealtime()): Long {
         if (!isPlaying) return positionMs
-        val elapsed = ((now - positionUpdatedAt) * playbackSpeed).toLong()
+        val elapsed = ((now - positionUpdatedAt).coerceAtLeast(0) * playbackSpeed).toLong()
         val position = positionMs + elapsed
         return if (durationMs > 0) position.coerceIn(0, durationMs) else position.coerceAtLeast(0)
+    }
+}
+
+/**
+ * シークを頼んでからプレーヤーが移動し終えるまでは、移動前の位置が報告されることがある。
+ * その間に表示が元の位置へ戻らないよう、頼んだ位置で置き換えるために覚えておく
+ */
+internal data class PendingSeek(
+    val positionMs: Long,
+    val requestedAt: Long,
+    val title: String,
+    val packageName: String,
+) {
+    fun isFinished(reported: NowPlaying, now: Long): Boolean {
+        if (reported.title != title || reported.packageName != packageName) return true
+        if (now - requestedAt >= TIMEOUT_MS) return true
+        if (reported.positionUpdatedAt < requestedAt) return false
+        return abs(reported.currentPositionMs(now) - applyTo(reported).currentPositionMs(now)) < TOLERANCE_MS
+    }
+
+    fun applyTo(reported: NowPlaying) = reported.copy(positionMs = positionMs, positionUpdatedAt = requestedAt)
+
+    companion object {
+        const val TIMEOUT_MS = 3000L
+        const val TOLERANCE_MS = 2000L
     }
 }
 
@@ -45,6 +71,8 @@ class NowPlayingMonitor(private val context: Context) {
     private var controllers: List<MediaController> = emptyList()
     private var activeController: MediaController? = null
     private var started = false
+    private var pendingSeek: PendingSeek? = null
+    private val seekTimeout = Runnable { refresh() }
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { list ->
         updateControllers(list.orEmpty())
@@ -79,10 +107,20 @@ class NowPlayingMonitor(private val context: Context) {
         controllers = emptyList()
         activeController = null
         started = false
+        pendingSeek = null
+        handler.removeCallbacks(seekTimeout)
     }
 
     fun seekTo(positionMs: Long) {
-        activeController?.transportControls?.seekTo(positionMs)
+        val controller = activeController ?: return
+        val current = _nowPlaying.value ?: return
+        val seek = PendingSeek(positionMs, SystemClock.elapsedRealtime(), current.title, current.packageName)
+        pendingSeek = seek
+        _nowPlaying.value = seek.applyTo(current)
+        controller.transportControls.seekTo(positionMs)
+        // シークできないプレーヤーでは何も報告されないことがあるため、時間切れで実際の位置に戻す
+        handler.removeCallbacks(seekTimeout)
+        handler.postDelayed(seekTimeout, PendingSeek.TIMEOUT_MS)
     }
 
     fun togglePlayPause() {
@@ -114,7 +152,14 @@ class NowPlayingMonitor(private val context: Context) {
         val controller = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: controllers.firstOrNull()
         activeController = controller
-        _nowPlaying.value = controller?.toNowPlaying()
+        val reported = controller?.toNowPlaying()
+        val seek = pendingSeek
+        if (reported != null && seek != null && !seek.isFinished(reported, SystemClock.elapsedRealtime())) {
+            _nowPlaying.value = seek.applyTo(reported)
+        } else {
+            pendingSeek = null
+            _nowPlaying.value = reported
+        }
     }
 
     private fun MediaController.toNowPlaying(): NowPlaying? {
