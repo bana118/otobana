@@ -32,3 +32,15 @@ npm run build
 - モデルの zip に衣装違いが入っていれば、設定シートで切り替えられます。
 - モーションは曲の再生位置に合わせて動くため、そのモーションが作られた曲を再生すると歌や踊りが合います。
   ほかの曲では、モーションの長さで繰り返します。
+
+### 使用している素材
+
+いずれもリポジトリには含めていないため、配布ページの規約を確認したうえでダウンロードしてください。
+
+- モデル：けみか式SDミク_Ver2.01
+  - https://3d-arts.misanyan.jp/articles/1700
+  - https://seiga.nicovideo.jp/seiga/im3734086
+  - https://bowlroll.net/file/31321
+- モーション：初音ミク - 深海少女 / MMD FIRST TAKE【モーション配布】
+  - https://www.nicovideo.jp/watch/sm39831890
+  - https://bowlroll.net/file/269124
