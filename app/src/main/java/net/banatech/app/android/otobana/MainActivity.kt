@@ -67,6 +67,9 @@ class MainActivity : ComponentActivity() {
                     },
                     onRequestRecordAudio = { recordAudioLauncher.launch(Manifest.permission.RECORD_AUDIO) },
                     onSeek = nowPlayingMonitor::seekTo,
+                    onPlayPause = nowPlayingMonitor::togglePlayPause,
+                    onSkipNext = nowPlayingMonitor::skipToNext,
+                    onSkipPrevious = nowPlayingMonitor::skipToPrevious,
                     onVolumeChange = volumeMonitor::setVolume,
                 )
             }

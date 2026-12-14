@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -62,6 +65,9 @@ fun OtobanaScreen(
     onOpenNotificationSettings: () -> Unit,
     onRequestRecordAudio: () -> Unit,
     onSeek: (Long) -> Unit,
+    onPlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+    onSkipPrevious: () -> Unit,
     onVolumeChange: (Int) -> Unit,
 ) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -90,7 +96,7 @@ fun OtobanaScreen(
                 .safeDrawingPadding()
                 .padding(horizontal = 24.dp, vertical = 16.dp),
         ) {
-            NowPlayingPanel(nowPlaying, volume, onSeek, onVolumeChange)
+            NowPlayingPanel(nowPlaying, volume, onSeek, onPlayPause, onSkipNext, onSkipPrevious, onVolumeChange)
         }
     }
 }
@@ -111,6 +117,9 @@ private fun NowPlayingPanel(
     nowPlaying: NowPlaying?,
     volume: Volume,
     onSeek: (Long) -> Unit,
+    onPlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+    onSkipPrevious: () -> Unit,
     onVolumeChange: (Int) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -146,6 +155,10 @@ private fun NowPlayingPanel(
         Spacer(Modifier.height(8.dp))
         if (nowPlaying != null && nowPlaying.durationMs > 0) {
             ProgressBar(nowPlaying, onSeek)
+        }
+        if (nowPlaying != null) {
+            PlaybackControls(nowPlaying.isPlaying, onPlayPause, onSkipNext, onSkipPrevious)
+            Spacer(Modifier.height(8.dp))
         }
 
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -197,6 +210,38 @@ private fun ProgressBar(nowPlaying: NowPlaying, onSeek: (Long) -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatTime(position), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
             Text(formatTime(nowPlaying.durationMs), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun PlaybackControls(
+    isPlaying: Boolean,
+    onPlayPause: () -> Unit,
+    onSkipNext: () -> Unit,
+    onSkipPrevious: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onSkipPrevious) {
+            Icon(painterResource(R.drawable.ic_skip_previous), stringResource(R.string.skip_previous), tint = Color.White, modifier = Modifier.size(32.dp))
+        }
+        FilledIconButton(
+            onClick = onPlayPause,
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black),
+            modifier = Modifier.size(64.dp),
+        ) {
+            Icon(
+                painter = painterResource(if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play),
+                contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                modifier = Modifier.size(36.dp),
+            )
+        }
+        IconButton(onClick = onSkipNext) {
+            Icon(painterResource(R.drawable.ic_skip_next), stringResource(R.string.skip_next), tint = Color.White, modifier = Modifier.size(32.dp))
         }
     }
 }

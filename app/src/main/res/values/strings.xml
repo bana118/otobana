@@ -8,4 +8,8 @@
     <string name="grant">許可する</string>
     <string name="analyzer_error">音声の解析を開始できませんでした: %1$s</string>
     <string name="volume">音量</string>
+    <string name="play">再生</string>
+    <string name="pause">一時停止</string>
+    <string name="skip_next">次の曲</string>
+    <string name="skip_previous">前の曲</string>
 </resources>

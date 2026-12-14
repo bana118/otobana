@@ -85,6 +85,23 @@ class NowPlayingMonitor(private val context: Context) {
         activeController?.transportControls?.seekTo(positionMs)
     }
 
+    fun togglePlayPause() {
+        val controller = activeController ?: return
+        if (controller.playbackState?.state == PlaybackState.STATE_PLAYING) {
+            controller.transportControls.pause()
+        } else {
+            controller.transportControls.play()
+        }
+    }
+
+    fun skipToNext() {
+        activeController?.transportControls?.skipToNext()
+    }
+
+    fun skipToPrevious() {
+        activeController?.transportControls?.skipToPrevious()
+    }
+
     private fun updateControllers(list: List<MediaController>) {
         controllers.forEach { it.unregisterCallback(controllerCallback) }
         controllers = list
