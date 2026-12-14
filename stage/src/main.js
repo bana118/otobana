@@ -6,6 +6,7 @@ import { OutlineEffect } from 'three/examples/jsm/effects/OutlineEffect.js';
 // MMDLoaderはthree.jsのr172で削除されたため、threeのバージョンを上げるときは代わりが必要
 import { MMDLoader } from 'three/examples/jsm/loaders/MMDLoader.js';
 import { Motion } from './motion.js';
+import { coverUnderwear, SkirtLimiter } from './skirt.js';
 import { SleeveSmoother } from './smoothing.js';
 import { parseVmd } from './vmd.js';
 
@@ -87,6 +88,7 @@ class Character {
       // 画面の更新間隔と刻みが近いと、1回の更新で進む量がばらついて震えて見えるため、十分に細かくする
       this.physics = new MMDPhysics(mesh, mmd.rigidBodies, mmd.constraints, { unitStep: 1 / 240, maxStepNum: 24 });
       this.sleeves = new SleeveSmoother(mesh, mmd.rigidBodies);
+      this.skirt = new SkirtLimiter(mesh, mmd.rigidBodies);
     }
     this.time = this.targetTime(performance.now());
     this.pose();
@@ -119,6 +121,7 @@ class Character {
     if (jumped) this.settlePhysics();
     else this.physics?.update(delta);
     this.sleeves?.update(delta);
+    this.skirt?.update();
   }
 
   // 姿勢が大きく飛んだときに、髪や服が振り回されないよう落ち着いた状態から始める
@@ -185,6 +188,7 @@ async function loadPhysicsEngine() {
 async function start() {
   const mesh = await new MMDLoader(manager).loadAsync(fileUrl('model', params.get('model')));
   mesh.frustumCulled = false;
+  coverUnderwear(mesh);
   scene.add(mesh);
   const bounds = new THREE.Box3().setFromObject(mesh);
   size = bounds.getSize(new THREE.Vector3());
