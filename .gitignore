@@ -10,3 +10,10 @@ build/
 vcs.xml
 .kotlin
 node_modules
+
+# 再配布が禁止されていることの多い素材を誤って公開しないようにする
+*.pmx
+*.pmd
+*.vmd
+*.vrm
+*.zip
