@@ -64,7 +64,7 @@ loader.load(
     scene.add(vrm.scene);
 
     modelHeight = placeOnGround(vrm);
-    dance = createDance(vrm);
+    dance = createDance(vrm, camera);
     resize();
     window.__ready = true;
   },
@@ -90,11 +90,25 @@ renderer.setAnimationLoop(() => {
   renderer.render(scene, camera);
 });
 
-// 検証用: 時間を指定して姿勢を固定する
-window.__pose = (t, a) => {
+// 検証用: 時間を指定して姿勢を固定する。faceを渡すと表情と顔の寄りも指定できる
+window.__pose = (t, a, face, zoom) => {
   if (!vrm || !dance) return;
   frozen = true;
   dance.seek(t, a);
+  if (face) {
+    for (const name of Object.keys(vrm.expressionManager.expressionMap)) vrm.expressionManager.setValue(name, face[name] ?? 0);
+  }
   vrm.update(0);
+  frameCamera();
+  if (zoom) {
+    camera.position.z *= 0.55;
+    camera.position.y = modelHeight * 0.78;
+    camera.lookAt(0, modelHeight * 0.78, 0);
+  }
+  if (face) {
+    const head = vrm.humanoid.getRawBoneNode('head').getWorldPosition(new THREE.Vector3());
+    camera.position.set(head.x, head.y + 0.06, 0.75);
+    camera.lookAt(head.x, head.y + 0.06, 0);
+  }
   renderer.render(scene, camera);
 };
