@@ -37,6 +37,7 @@ data class VisualizerSettings(
     /** 光のにじみの強さ（0〜1） */
     val glow: Float = 0.6f,
     val particles: Boolean = true,
+    val showCharacter: Boolean = true,
 )
 
 class VisualizerSettingsStore(context: Context) {
@@ -56,10 +57,11 @@ class VisualizerSettingsStore(context: Context) {
             .putFloat(KEY_SENSITIVITY, next.sensitivity)
             .putFloat(KEY_GLOW, next.glow)
             .putBoolean(KEY_PARTICLES, next.particles)
+            .putBoolean(KEY_SHOW_CHARACTER, next.showCharacter)
             .apply()
     }
 
-    fun reset() = update { VisualizerSettings(style = it.style, palette = it.palette) }
+    fun reset() = update { VisualizerSettings(style = it.style, palette = it.palette, showCharacter = it.showCharacter) }
 
     private fun load(): VisualizerSettings {
         val default = VisualizerSettings()
@@ -71,6 +73,7 @@ class VisualizerSettingsStore(context: Context) {
             sensitivity = prefs.getFloat(KEY_SENSITIVITY, default.sensitivity),
             glow = prefs.getFloat(KEY_GLOW, default.glow),
             particles = prefs.getBoolean(KEY_PARTICLES, default.particles),
+            showCharacter = prefs.getBoolean(KEY_SHOW_CHARACTER, default.showCharacter),
         )
     }
 
@@ -85,5 +88,6 @@ class VisualizerSettingsStore(context: Context) {
         const val KEY_SENSITIVITY = "sensitivity"
         const val KEY_GLOW = "glow"
         const val KEY_PARTICLES = "particles"
+        const val KEY_SHOW_CHARACTER = "show_character"
     }
 }

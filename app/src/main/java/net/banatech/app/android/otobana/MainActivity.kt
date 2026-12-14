@@ -5,10 +5,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
@@ -16,21 +20,36 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import net.banatech.app.android.otobana.audio.AudioAnalyzer
 import net.banatech.app.android.otobana.audio.VolumeMonitor
+import net.banatech.app.android.otobana.character.CharacterModelStore
+import net.banatech.app.android.otobana.character.CharacterWebView
 import net.banatech.app.android.otobana.media.NowPlayingMonitor
 import net.banatech.app.android.otobana.settings.VisualizerSettingsStore
 import net.banatech.app.android.otobana.ui.OtobanaScreen
+import net.banatech.app.android.otobana.ui.VisualizerBackground
 
 class MainActivity : ComponentActivity() {
     private lateinit var nowPlayingMonitor: NowPlayingMonitor
     private lateinit var volumeMonitor: VolumeMonitor
     private lateinit var settingsStore: VisualizerSettingsStore
+    private lateinit var characterModelStore: CharacterModelStore
+    private lateinit var characterView: CharacterWebView
     private val audioAnalyzer = AudioAnalyzer()
 
     private val hasNotificationAccess = mutableStateOf(false)
@@ -39,6 +58,14 @@ class MainActivity : ComponentActivity() {
     private val recordAudioLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasRecordAudio.value = granted
         if (granted) audioAnalyzer.start()
+    }
+
+    private val characterModelLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val ok = characterModelStore.import(uri)
+            if (!ok) Toast.makeText(this@MainActivity, R.string.import_character_model_failed, Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,42 +79,95 @@ class MainActivity : ComponentActivity() {
         nowPlayingMonitor = NowPlayingMonitor(this)
         volumeMonitor = VolumeMonitor(this)
         settingsStore = VisualizerSettingsStore(this)
+        characterModelStore = CharacterModelStore(this)
+        characterView = CharacterWebView(this, characterModelStore.directory)
 
-        setContent {
-            val frame by audioAnalyzer.frame.collectAsState()
-            val analyzerStatus by audioAnalyzer.status.collectAsState()
-            val nowPlaying by nowPlayingMonitor.nowPlaying.collectAsState()
-            val volume by volumeMonitor.volume.collectAsState()
-            val visualizerSettings by settingsStore.settings.collectAsState()
-            KeepScreenOn(enabled = nowPlaying?.isPlaying == true)
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                OtobanaScreen(
-                    frame = frame,
-                    visualizerSettings = visualizerSettings,
-                    onVisualizerSettingsChange = settingsStore::update,
-                    onVisualizerSettingsReset = settingsStore::reset,
-                    analyzerStatus = analyzerStatus,
-                    nowPlaying = nowPlaying,
-                    volume = volume,
-                    hasNotificationAccess = hasNotificationAccess.value,
-                    hasRecordAudio = hasRecordAudio.value,
-                    onOpenNotificationSettings = {
-                        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    },
-                    onRequestRecordAudio = { recordAudioLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-                    onSeek = nowPlayingMonitor::seekTo,
-                    onPlayPause = nowPlayingMonitor::togglePlayPause,
-                    onSkipNext = nowPlayingMonitor::skipToNext,
-                    onSkipPrevious = nowPlayingMonitor::skipToPrevious,
-                    onVolumeChange = volumeMonitor::setVolume,
-                )
+        // WebViewはComposeの中に埋め込むと描画されないため、背景・キャラクター・操作UIの3層に分けて重ねる
+        val root = FrameLayout(this)
+        root.addView(ComposeView(this).apply { setContent { BackgroundLayer() } })
+        root.addView(characterView)
+        root.addView(ComposeView(this).apply { setContent { UiLayer() } })
+        root.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) layoutCharacter(bottom - top)
+        }
+        setContentView(root)
+
+        observeCharacter()
+    }
+
+    // ビジュアライザーの中心（画面の高さの40%）付近に立たせる
+    private fun layoutCharacter(height: Int) {
+        characterView.layoutParams = FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, (height * 0.42f).toInt()).apply {
+            topMargin = (height * 0.2f).toInt()
+        }
+    }
+
+    private fun observeCharacter() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    combine(
+                        settingsStore.settings.map { it.showCharacter }.distinctUntilChanged(),
+                        characterModelStore.version,
+                    ) { show, version -> version.takeIf { show } }.collect { version ->
+                        characterView.visibility = if (version != null) View.VISIBLE else View.GONE
+                        if (version != null) characterView.loadModel(version)
+                    }
+                }
+                launch {
+                    combine(audioAnalyzer.frame, nowPlayingMonitor.nowPlaying) { frame, nowPlaying ->
+                        Triple(frame.bass, frame.energy, nowPlaying?.isPlaying == true)
+                    }.collect { (bass, energy, playing) -> characterView.setAudio(bass, energy, playing) }
+                }
             }
+        }
+    }
+
+    @Composable
+    private fun BackgroundLayer() {
+        val frame by audioAnalyzer.frame.collectAsState()
+        val visualizerSettings by settingsStore.settings.collectAsState()
+        VisualizerBackground(frame, visualizerSettings, Modifier.fillMaxSize().background(Color.Black))
+    }
+
+    @Composable
+    private fun UiLayer() {
+        val analyzerStatus by audioAnalyzer.status.collectAsState()
+        val nowPlaying by nowPlayingMonitor.nowPlaying.collectAsState()
+        val volume by volumeMonitor.volume.collectAsState()
+        val visualizerSettings by settingsStore.settings.collectAsState()
+        val characterModelVersion by characterModelStore.version.collectAsState()
+        KeepScreenOn(enabled = nowPlaying?.isPlaying == true)
+        MaterialTheme(colorScheme = darkColorScheme()) {
+            OtobanaScreen(
+                visualizerSettings = visualizerSettings,
+                onVisualizerSettingsChange = settingsStore::update,
+                onVisualizerSettingsReset = settingsStore::reset,
+                characterModelVersion = characterModelVersion,
+                // VRMは専用のMIMEタイプが登録されていないことが多いため全ファイルから選ばせる
+                onImportCharacter = { characterModelLauncher.launch(arrayOf("*/*")) },
+                analyzerStatus = analyzerStatus,
+                nowPlaying = nowPlaying,
+                volume = volume,
+                hasNotificationAccess = hasNotificationAccess.value,
+                hasRecordAudio = hasRecordAudio.value,
+                onOpenNotificationSettings = {
+                    startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                },
+                onRequestRecordAudio = { recordAudioLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                onSeek = nowPlayingMonitor::seekTo,
+                onPlayPause = nowPlayingMonitor::togglePlayPause,
+                onSkipNext = nowPlayingMonitor::skipToNext,
+                onSkipPrevious = nowPlayingMonitor::skipToPrevious,
+                onVolumeChange = volumeMonitor::setVolume,
+            )
         }
     }
 
     override fun onStart() {
         super.onStart()
         volumeMonitor.start()
+        characterView.onResume()
     }
 
     // 設定画面から戻ってきたときに権限を再確認できるようonResumeで開始する
@@ -105,6 +185,12 @@ class MainActivity : ComponentActivity() {
         nowPlayingMonitor.stop()
         audioAnalyzer.stop()
         volumeMonitor.stop()
+        characterView.onPause()
+    }
+
+    override fun onDestroy() {
+        characterView.destroy()
+        super.onDestroy()
     }
 }
 

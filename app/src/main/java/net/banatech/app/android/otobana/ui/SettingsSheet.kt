@@ -20,6 +20,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -46,6 +47,8 @@ fun SettingsSheet(
     settings: VisualizerSettings,
     onChange: ((VisualizerSettings) -> VisualizerSettings) -> Unit,
     onReset: () -> Unit,
+    hasCharacterModel: Boolean,
+    onImportCharacter: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     // シートの裏を暗くせず、シート自体も半透明にして、背景の変化を見ながら調整できるようにする
@@ -96,6 +99,25 @@ fun SettingsSheet(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.particles), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.withShadow())
                 Switch(checked = settings.particles, onCheckedChange = { v -> onChange { it.copy(particles = v) } })
+            }
+
+            SectionLabel(stringResource(R.string.character))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.show_character), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.withShadow())
+                Switch(
+                    checked = settings.showCharacter,
+                    enabled = hasCharacterModel,
+                    onCheckedChange = { v -> onChange { it.copy(showCharacter = v) } },
+                )
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(if (hasCharacterModel) R.string.character_model_loaded else R.string.character_model_missing),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium.withShadow(),
+                    color = Color.White.copy(alpha = 0.8f),
+                )
+                OutlinedButton(onClick = onImportCharacter) { Text(stringResource(R.string.import_character_model)) }
             }
 
             TextButton(onClick = onReset, modifier = Modifier.align(Alignment.End)) {

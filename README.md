@@ -14,3 +14,17 @@ Spotify などで音楽を再生している間に起動して使う、Android �
 ```sh
 ./gradlew assembleDebug
 ```
+
+## キャラクター（ちびキャラ）
+
+`dancer/` は three-vrm で VRM モデルをちびキャラ化して踊らせる Web ページです。
+ビルド結果は `app/src/main/assets/dancer/` に出力され、アプリ内の WebView で表示します。
+
+```sh
+cd dancer
+npm install
+npm run build
+```
+
+VRM モデルは再配布が禁止されていることが多いため、リポジトリには含めていません。
+アプリの設定シートの「VRMを読み込む」から端末内のファイルを選んで読み込みます。
