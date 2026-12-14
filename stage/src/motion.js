@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { easeToEnd, findCorrection } from './corrections.js';
 
 // 一般的な等身のMMDモデルの、足の付け根の高さ
 const STANDARD_LEG_HEIGHT = 11;
@@ -41,6 +42,7 @@ export class Motion {
     this.mesh = mesh;
     this.duration = body.duration;
     this.disabledIks = body.disabledIks;
+    this.correction = findCorrection(body);
     this.rest = mesh.skeleton.bones.map((bone) => ({ bone, position: bone.position.clone(), quaternion: bone.quaternion.clone() }));
 
     // 等身の違うモデルで移動量が大きくなりすぎないよう、足の長さの比で縮める
@@ -79,7 +81,8 @@ export class Motion {
     }
   }
 
-  applyBones(targets, time) {
+  applyBones(targets, songTime) {
+    const time = this.correction ? easeToEnd(songTime, this.correction.endsAt) : songTime;
     for (const { rest: { bone, position }, track, scale } of targets) {
       const { times, positions, rotations, curves } = track;
       const i = findKey(times, time);

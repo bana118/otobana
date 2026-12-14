@@ -96,5 +96,5 @@ export function parseVmd(buffer) {
 
   let duration = 0;
   for (const { times } of [...bones.values(), ...morphs.values()]) duration = Math.max(duration, times[times.length - 1]);
-  return { bones, morphs, disabledIks, duration };
+  return { bones, morphs, disabledIks, duration, boneFrames: boneSection.count, lastFrame: Math.round(duration * FPS) };
 }
