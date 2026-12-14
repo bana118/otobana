@@ -12,6 +12,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
+import net.banatech.app.android.otobana.media.NowPlaying
 import java.io.File
 
 /**
@@ -19,13 +20,15 @@ import java.io.File
  * Composeの中に埋め込むとWebViewの描画が画面に反映されないため、通常のViewとして重ねて使う
  */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
-class CharacterWebView(context: Context, modelDirectory: File) : WebView(context) {
+class CharacterWebView(context: Context, modelDirectory: File, motionDirectory: File) : WebView(context) {
     private val assetLoader = WebViewAssetLoader.Builder()
         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
-        .addPathHandler("/model/", ModelPathHandler(modelDirectory))
+        .addPathHandler("/model/", MmdPathHandler(modelDirectory))
+        .addPathHandler("/motion/", MmdPathHandler(motionDirectory))
         .build()
 
-    private var loaded: CharacterModel? = null
+    private var loadedUrl: String? = null
+    private var nowPlaying: NowPlaying? = null
 
     init {
         setBackgroundColor(Color.TRANSPARENT)
@@ -43,20 +46,43 @@ class CharacterWebView(context: Context, modelDirectory: File) : WebView(context
         webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                 assetLoader.shouldInterceptRequest(request.url)
+
+            override fun onPageFinished(view: WebView, url: String) = sendPlayback()
         }
     }
 
-    fun load(model: CharacterModel) {
-        if (loaded == model) return
-        loaded = model
-        loadUrl("$STAGE_URL?model=${Uri.encode(model.path)}&v=${model.version}")
+    fun load(model: CharacterModel, motion: CharacterMotion?) {
+        val url = Uri.parse(STAGE_URL).buildUpon()
+            .appendQueryParameter("model", model.path)
+            .appendQueryParameter("v", "${model.version}-${motion?.version}")
+            .apply {
+                motion?.let { appendQueryParameter("motion", it.files.body) }
+                motion?.files?.face?.let { appendQueryParameter("face", it) }
+            }
+            .build().toString()
+        if (loadedUrl == url) return
+        loadedUrl = url
+        loadUrl(url)
+    }
+
+    /** モーションを曲の再生位置に合わせるために、再生状態が変わるたびに渡す */
+    fun setNowPlaying(value: NowPlaying?) {
+        nowPlaying = value
+        sendPlayback()
+    }
+
+    private fun sendPlayback() {
+        val position = (nowPlaying?.currentPositionMs() ?: 0L) / 1000.0
+        val playing = nowPlaying?.isPlaying == true
+        val speed = nowPlaying?.playbackSpeed ?: 1f
+        evaluateJavascript("window.setPlayback?.($position, $playing, $speed)", null)
     }
 
     /**
      * MMDモデルはWindowsで作られることが多く、テクスチャ名の大文字・小文字が実際のファイルと
      * 食い違っていることがあるため、区別せずに探す
      */
-    private class ModelPathHandler(private val root: File) : WebViewAssetLoader.PathHandler {
+    private class MmdPathHandler(private val root: File) : WebViewAssetLoader.PathHandler {
         override fun handle(path: String): WebResourceResponse? {
             var file = root
             for (name in path.split('/').filter { it.isNotEmpty() }) {

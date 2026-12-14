@@ -51,6 +51,8 @@ import kotlinx.coroutines.delay
 import net.banatech.app.android.otobana.R
 import net.banatech.app.android.otobana.audio.AnalyzerStatus
 import net.banatech.app.android.otobana.audio.Volume
+import net.banatech.app.android.otobana.character.CharacterModel
+import net.banatech.app.android.otobana.character.CharacterMotion
 import net.banatech.app.android.otobana.media.NowPlaying
 import net.banatech.app.android.otobana.settings.VisualizerSettings
 
@@ -59,8 +61,11 @@ fun OtobanaScreen(
     visualizerSettings: VisualizerSettings,
     onVisualizerSettingsChange: ((VisualizerSettings) -> VisualizerSettings) -> Unit,
     onVisualizerSettingsReset: () -> Unit,
-    hasCharacterModel: Boolean,
+    characterModel: CharacterModel?,
+    characterMotion: CharacterMotion?,
+    onSelectCharacterVariant: (String) -> Unit,
     onImportCharacter: () -> Unit,
+    onImportCharacterMotion: () -> Unit,
     analyzerStatus: AnalyzerStatus,
     nowPlaying: NowPlaying?,
     volume: Volume,
@@ -117,8 +122,11 @@ fun OtobanaScreen(
             settings = visualizerSettings,
             onChange = onVisualizerSettingsChange,
             onReset = onVisualizerSettingsReset,
-            hasCharacterModel = hasCharacterModel,
+            characterModel = characterModel,
+            characterMotion = characterMotion,
+            onSelectCharacterVariant = onSelectCharacterVariant,
             onImportCharacter = onImportCharacter,
+            onImportCharacterMotion = onImportCharacterMotion,
             onDismiss = { showSettings = false },
         )
     }

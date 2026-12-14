@@ -37,6 +37,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import net.banatech.app.android.otobana.R
+import net.banatech.app.android.otobana.character.CharacterModel
+import net.banatech.app.android.otobana.character.CharacterMotion
 import net.banatech.app.android.otobana.settings.ColorPalette
 import net.banatech.app.android.otobana.settings.VisualizerSettings
 import net.banatech.app.android.otobana.settings.VisualizerStyle
@@ -47,8 +49,11 @@ fun SettingsSheet(
     settings: VisualizerSettings,
     onChange: ((VisualizerSettings) -> VisualizerSettings) -> Unit,
     onReset: () -> Unit,
-    hasCharacterModel: Boolean,
+    characterModel: CharacterModel?,
+    characterMotion: CharacterMotion?,
+    onSelectCharacterVariant: (String) -> Unit,
     onImportCharacter: () -> Unit,
+    onImportCharacterMotion: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     // シートの裏を暗くせず、シート自体も半透明にして、背景の変化を見ながら調整できるようにする
@@ -106,19 +111,28 @@ fun SettingsSheet(
                 Text(stringResource(R.string.show_character), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.withShadow())
                 Switch(
                     checked = settings.showCharacter,
-                    enabled = hasCharacterModel,
+                    enabled = characterModel != null,
                     onCheckedChange = { v -> onChange { it.copy(showCharacter = v) } },
                 )
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    stringResource(if (hasCharacterModel) R.string.character_model_loaded else R.string.character_model_missing),
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium.withShadow(),
-                    color = Color.White.copy(alpha = 0.8f),
-                )
-                OutlinedButton(onClick = onImportCharacter) { Text(stringResource(R.string.import_character_model)) }
+            if (characterModel != null && characterModel.variants.size > 1) {
+                Text(stringResource(R.string.character_variant), style = MaterialTheme.typography.bodyLarge.withShadow())
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    characterModel.variants.forEach { path ->
+                        FilterChip(
+                            selected = path == characterModel.path,
+                            onClick = { onSelectCharacterVariant(path) },
+                            label = { Text(path.toDisplayName()) },
+                        )
+                    }
+                }
             }
+            ImportRow(
+                stringResource(R.string.character_model),
+                characterModel?.path?.toDisplayName(),
+                onImportCharacter,
+            )
+            ImportRow(stringResource(R.string.character_motion), characterMotion?.name, onImportCharacterMotion)
 
             TextButton(onClick = onReset, modifier = Modifier.align(Alignment.End)) {
                 Text(stringResource(R.string.reset))
@@ -131,6 +145,23 @@ fun SettingsSheet(
 private fun SectionLabel(text: String) {
     Spacer(Modifier.height(4.dp))
     Text(text, style = MaterialTheme.typography.titleSmall.withShadow(), color = Color.White.copy(alpha = 0.9f))
+}
+
+private fun String.toDisplayName() = substringAfterLast('/').substringBeforeLast('.')
+
+@Composable
+private fun ImportRow(label: String, current: String?, onImport: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge.withShadow())
+            Text(
+                current ?: stringResource(R.string.not_imported),
+                style = MaterialTheme.typography.bodyMedium.withShadow(),
+                color = Color.White.copy(alpha = 0.8f),
+            )
+        }
+        OutlinedButton(onClick = onImport) { Text(stringResource(R.string.import_zip)) }
+    }
 }
 
 @Composable

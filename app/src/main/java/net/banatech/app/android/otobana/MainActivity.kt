@@ -63,8 +63,16 @@ class MainActivity : ComponentActivity() {
     private val characterModelLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
         lifecycleScope.launch {
-            val ok = characterModelStore.import(uri)
+            val ok = characterModelStore.importModel(uri)
             if (!ok) Toast.makeText(this@MainActivity, R.string.import_character_model_failed, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private val characterMotionLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val ok = characterModelStore.importMotion(uri)
+            if (!ok) Toast.makeText(this@MainActivity, R.string.import_character_motion_failed, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -80,7 +88,7 @@ class MainActivity : ComponentActivity() {
         volumeMonitor = VolumeMonitor(this)
         settingsStore = VisualizerSettingsStore(this)
         characterModelStore = CharacterModelStore(this)
-        characterView = CharacterWebView(this, characterModelStore.directory)
+        characterView = CharacterWebView(this, characterModelStore.modelDirectory, characterModelStore.motionDirectory)
 
         // WebViewはComposeの中に埋め込むと描画されないため、背景・キャラクター・操作UIの3層に分けて重ねる
         val root = FrameLayout(this)
@@ -108,10 +116,16 @@ class MainActivity : ComponentActivity() {
                 combine(
                     settingsStore.settings.map { it.showCharacter }.distinctUntilChanged(),
                     characterModelStore.model,
-                ) { show, model -> model.takeIf { show } }.collect { model ->
+                    characterModelStore.motion,
+                ) { show, model, motion -> model.takeIf { show } to motion }.collect { (model, motion) ->
                     characterView.visibility = if (model != null) View.VISIBLE else View.GONE
-                    if (model != null) characterView.load(model)
+                    if (model != null) characterView.load(model, motion)
                 }
+            }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                nowPlayingMonitor.nowPlaying.collect(characterView::setNowPlaying)
             }
         }
     }
@@ -130,15 +144,19 @@ class MainActivity : ComponentActivity() {
         val volume by volumeMonitor.volume.collectAsState()
         val visualizerSettings by settingsStore.settings.collectAsState()
         val characterModel by characterModelStore.model.collectAsState()
+        val characterMotion by characterModelStore.motion.collectAsState()
         KeepScreenOn(enabled = nowPlaying?.isPlaying == true)
         MaterialTheme(colorScheme = darkColorScheme()) {
             OtobanaScreen(
                 visualizerSettings = visualizerSettings,
                 onVisualizerSettingsChange = settingsStore::update,
                 onVisualizerSettingsReset = settingsStore::reset,
-                hasCharacterModel = characterModel != null,
+                characterModel = characterModel,
+                characterMotion = characterMotion,
+                onSelectCharacterVariant = characterModelStore::selectVariant,
                 // zipのMIMEタイプはファイルアプリによって異なるため、全ファイルから選ばせる
                 onImportCharacter = { characterModelLauncher.launch(arrayOf("*/*")) },
+                onImportCharacterMotion = { characterMotionLauncher.launch(arrayOf("*/*")) },
                 analyzerStatus = analyzerStatus,
                 nowPlaying = nowPlaying,
                 volume = volume,
