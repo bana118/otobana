@@ -1,3 +1,11 @@
 <resources>
     <string name="app_name">Otobana</string>
+    <string name="no_media">再生中の曲はありません</string>
+    <string name="no_media_hint">Spotify などで音楽を再生してください</string>
+    <string name="notification_access_required">曲名を表示するには通知へのアクセスを許可してください</string>
+    <string name="open_settings">設定を開く</string>
+    <string name="record_audio_required">音に合わせて動かすにはマイクの権限が必要です（録音はしません）</string>
+    <string name="grant">許可する</string>
+    <string name="analyzer_error">音声の解析を開始できませんでした: %1$s</string>
+    <string name="volume">音量</string>
 </resources>
