@@ -32,4 +32,10 @@
     <string name="glow">光の強さ</string>
     <string name="particles">パーティクル</string>
     <string name="reset">調整をリセット</string>
+    <string name="character">キャラクター</string>
+    <string name="show_character">キャラクターを表示</string>
+    <string name="character_model_loaded">モデルを読み込み済み</string>
+    <string name="character_model_missing">MMDモデルが未設定です</string>
+    <string name="import_character_model">zipを読み込む</string>
+    <string name="import_character_model_failed">zipからMMDモデル（pmx / pmd）を読み込めませんでした</string>
 </resources>

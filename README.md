@@ -14,3 +14,17 @@ Spotify などで音楽を再生している間に起動して使う、Android �
 ```sh
 ./gradlew assembleDebug
 ```
+
+## キャラクター
+
+`stage/` は three.js で MMD モデル（PMX / PMD）を表示する Web ページです。
+ビルド結果は `app/src/main/assets/stage/` に出力され、アプリ内の WebView で表示します。
+
+```sh
+cd stage
+npm install
+npm run build
+```
+
+モデルは再配布が禁止されていることが多いため、リポジトリには含めていません。
+アプリの設定シートの「zipを読み込む」から、配布されている zip をそのまま選んで読み込みます。

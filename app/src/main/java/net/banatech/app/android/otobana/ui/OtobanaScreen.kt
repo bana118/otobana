@@ -50,17 +50,17 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import net.banatech.app.android.otobana.R
 import net.banatech.app.android.otobana.audio.AnalyzerStatus
-import net.banatech.app.android.otobana.audio.AudioFrame
 import net.banatech.app.android.otobana.audio.Volume
 import net.banatech.app.android.otobana.media.NowPlaying
 import net.banatech.app.android.otobana.settings.VisualizerSettings
 
 @Composable
 fun OtobanaScreen(
-    frame: AudioFrame,
     visualizerSettings: VisualizerSettings,
     onVisualizerSettingsChange: ((VisualizerSettings) -> VisualizerSettings) -> Unit,
     onVisualizerSettingsReset: () -> Unit,
+    hasCharacterModel: Boolean,
+    onImportCharacter: () -> Unit,
     analyzerStatus: AnalyzerStatus,
     nowPlaying: NowPlaying?,
     volume: Volume,
@@ -76,9 +76,8 @@ fun OtobanaScreen(
 ) {
     var showSettings by remember { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
-        VisualizerBackground(frame, visualizerSettings, Modifier.fillMaxSize())
-
+    // 背景のビジュアライザーとキャラクターは下のレイヤーに描くため、ここでは塗りつぶさない
+    Box(Modifier.fillMaxSize()) {
         IconButton(
             onClick = { showSettings = true },
             modifier = Modifier.align(Alignment.TopEnd).safeDrawingPadding().padding(8.dp),
@@ -118,6 +117,8 @@ fun OtobanaScreen(
             settings = visualizerSettings,
             onChange = onVisualizerSettingsChange,
             onReset = onVisualizerSettingsReset,
+            hasCharacterModel = hasCharacterModel,
+            onImportCharacter = onImportCharacter,
             onDismiss = { showSettings = false },
         )
     }
