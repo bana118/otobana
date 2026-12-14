@@ -5,16 +5,18 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.provider.Settings
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -42,7 +44,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -58,6 +59,7 @@ class MainActivity : ComponentActivity() {
             val nowPlaying by nowPlayingMonitor.nowPlaying.collectAsState()
             val volume by volumeMonitor.volume.collectAsState()
             val visualizerSettings by settingsStore.settings.collectAsState()
+            KeepScreenOn(enabled = nowPlaying?.isPlaying == true)
             MaterialTheme(colorScheme = darkColorScheme()) {
                 OtobanaScreen(
                     frame = frame,
@@ -103,5 +105,15 @@ class MainActivity : ComponentActivity() {
         nowPlayingMonitor.stop()
         audioAnalyzer.stop()
         volumeMonitor.stop()
+    }
+}
+
+/** 再生中だけ画面を点けたままにし、一時停止中は端末の設定どおり消えるようにする */
+@Composable
+private fun KeepScreenOn(enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, enabled) {
+        view.keepScreenOn = enabled
+        onDispose { view.keepScreenOn = false }
     }
 }
