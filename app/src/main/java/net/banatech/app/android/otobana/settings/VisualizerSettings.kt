@@ -14,12 +14,6 @@ enum class VisualizerStyle(@StringRes val label: Int) {
     RINGS(R.string.style_rings),
 }
 
-/** keyはdancer側の踊りの名前と一致させる */
-enum class DanceStyle(@StringRes val label: Int, val key: String) {
-    GROOVE(R.string.dance_groove, "groove"),
-    PENLIGHT(R.string.dance_penlight, "penlight"),
-}
-
 /** 色の並びは循環するグラデーションとして扱う */
 enum class ColorPalette(@StringRes val label: Int, val colors: List<Long>) {
     RAINBOW(R.string.palette_rainbow, listOf(0xFFFF3B5C, 0xFFFFB13B, 0xFFE8FF3B, 0xFF3BFF8A, 0xFF3BD8FF, 0xFF5C3BFF, 0xFFE03BFF)),
@@ -43,8 +37,6 @@ data class VisualizerSettings(
     /** 光のにじみの強さ（0〜1） */
     val glow: Float = 0.6f,
     val particles: Boolean = true,
-    val showCharacter: Boolean = true,
-    val dance: DanceStyle = DanceStyle.GROOVE,
 )
 
 class VisualizerSettingsStore(context: Context) {
@@ -64,12 +56,10 @@ class VisualizerSettingsStore(context: Context) {
             .putFloat(KEY_SENSITIVITY, next.sensitivity)
             .putFloat(KEY_GLOW, next.glow)
             .putBoolean(KEY_PARTICLES, next.particles)
-            .putBoolean(KEY_SHOW_CHARACTER, next.showCharacter)
-            .putString(KEY_DANCE, next.dance.name)
             .apply()
     }
 
-    fun reset() = update { VisualizerSettings(style = it.style, palette = it.palette, showCharacter = it.showCharacter, dance = it.dance) }
+    fun reset() = update { VisualizerSettings(style = it.style, palette = it.palette) }
 
     private fun load(): VisualizerSettings {
         val default = VisualizerSettings()
@@ -81,8 +71,6 @@ class VisualizerSettingsStore(context: Context) {
             sensitivity = prefs.getFloat(KEY_SENSITIVITY, default.sensitivity),
             glow = prefs.getFloat(KEY_GLOW, default.glow),
             particles = prefs.getBoolean(KEY_PARTICLES, default.particles),
-            showCharacter = prefs.getBoolean(KEY_SHOW_CHARACTER, default.showCharacter),
-            dance = enumOrDefault(prefs.getString(KEY_DANCE, null), default.dance),
         )
     }
 
@@ -97,7 +85,5 @@ class VisualizerSettingsStore(context: Context) {
         const val KEY_SENSITIVITY = "sensitivity"
         const val KEY_GLOW = "glow"
         const val KEY_PARTICLES = "particles"
-        const val KEY_SHOW_CHARACTER = "show_character"
-        const val KEY_DANCE = "dance"
     }
 }
