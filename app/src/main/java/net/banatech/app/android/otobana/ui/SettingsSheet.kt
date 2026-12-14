@@ -45,8 +45,14 @@ fun SettingsSheet(
     onReset: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // 背景の変化を見ながら調整できるよう、シートの裏を暗くしない
-    ModalBottomSheet(onDismissRequest = onDismiss, scrimColor = Color.Transparent) {
+    // シートの裏を暗くせず、シート自体も半透明にして、背景の変化を見ながら調整できるようにする
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        scrimColor = Color.Transparent,
+        containerColor = Color.Black.copy(alpha = 0.45f),
+        contentColor = Color.White,
+        tonalElevation = 0.dp,
+    ) {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
